@@ -452,7 +452,9 @@ input.filter::placeholder { color: var(--muted); }
 .hobbymenu button { display: block; width: 100%; text-align: left; padding: 9px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); font-size: 14.5px; cursor: pointer; }
 .hobbymenu button:hover, .hobbymenu button.on { background: rgba(255,255,255,.12); }
 .hobbypanel { display: flex; flex-direction: column; gap: 14px; margin-bottom: 26px; }
-.hobbypanel h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.03em; }
+.hobbytitle { margin: 0 0 16px; font-size: 24px; font-weight: 800; letter-spacing: -.03em; }
+.hobbypanel { margin-top: 26px; }
+.hobbypanel h3 { margin: 0; font-size: 17px; font-weight: 700; }
 .hobbylinks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .hobbylink { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: var(--ink) !important; transition: transform .25s ease, border-color .25s ease, background-color .25s ease; }
 .hobbylink:hover { transform: translateY(-4px); border-color: var(--lime); background: rgba(255,255,255,.1); }
