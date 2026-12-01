@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { askAgent, askAgentOpenAI, type AgentResult } from "@/lib/agent";
+import { askAgent, askAgentOpenAI, type AgentResult, type PastTurn } from "@/lib/agent";
 import type { Job, VisaProfile } from "@/lib/types";
 
 export const maxDuration = 60;
@@ -12,13 +12,13 @@ export const maxDuration = 60;
  */
 type Candidate = { name: string; timeoutMs: number; run: (timeoutMs: number) => Promise<AgentResult> };
 
-function candidates(question: string, ctx: Parameters<typeof askAgent>[1]): Candidate[] {
+function candidates(question: string, ctx: Parameters<typeof askAgent>[1], history: PastTurn[]): Candidate[] {
   const out: Candidate[] = [];
   const groqKey = process.env.GROQ_API_KEY?.trim();
   if (groqKey) {
     for (const model of ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]) {
       out.push({ name: `groq:${model}`, timeoutMs: 20_000,
-        run: (t) => askAgentOpenAI(question, ctx, { apiKey: groqKey, model, baseUrl: "https://api.groq.com/openai/v1", label: "Groq", timeoutMs: t }) });
+        run: (t) => askAgentOpenAI(question, ctx, { apiKey: groqKey, model, baseUrl: "https://api.groq.com/openai/v1", label: "Groq", timeoutMs: t, history }) });
     }
   }
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
@@ -26,7 +26,7 @@ function candidates(question: string, ctx: Parameters<typeof askAgent>[1]): Cand
     const models = [...new Set(["gemini-flash-lite-latest", process.env.GEMINI_MODEL, "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.5-flash"]
       .map((m) => (m ?? "").trim()).filter(Boolean))];
     for (const model of models) {
-      out.push({ name: model, timeoutMs: 45_000, run: (t) => askAgent(question, ctx, { apiKey: geminiKey, model, timeoutMs: t }) });
+      out.push({ name: model, timeoutMs: 45_000, run: (t) => askAgent(question, ctx, { apiKey: geminiKey, model, timeoutMs: t, history }) });
     }
   }
   return out;
@@ -35,12 +35,12 @@ function candidates(question: string, ctx: Parameters<typeof askAgent>[1]): Cand
 const RETRYABLE = /(Gemini|Groq) (404|408|413|429|500|502|503)|not found|not supported|decommissioned|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand|rate limit|timeout|timed out|aborted/i;
 const BUDGET_MS = 57_000; // stay inside Vercel's 60 s function limit
 
-/** POST /api/ask  { question, profile, jobs } -> grounded answer with citations and a tool trace. */
+/** POST /api/ask  { question, profile, jobs, history? } -> grounded answer with citations and a tool trace. */
 export async function POST(request: Request) {
   if (!process.env.GROQ_API_KEY?.trim() && !process.env.GEMINI_API_KEY?.trim()) {
     return NextResponse.json({ error: "The assistant is not configured on this server (no GROQ_API_KEY or GEMINI_API_KEY)." }, { status: 503 });
   }
-  let body: { question?: unknown; profile?: VisaProfile; jobs?: Job[] };
+  let body: { question?: unknown; profile?: VisaProfile; jobs?: Job[]; history?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -55,11 +55,15 @@ export async function POST(request: Request) {
   }
 
   const ctx = { profile: body.profile, jobs: Array.isArray(body.jobs) ? body.jobs : [] };
+  // Earlier turns of this chat, so a follow-up like "what can I do in this case" has something to refer to.
+  const history: PastTurn[] = (Array.isArray(body.history) ? body.history : [])
+    .filter((turn): turn is PastTurn => typeof turn?.question === "string" && typeof turn?.answer === "string")
+    .slice(-3);
   const tried: string[] = [];
   const errors: string[] = [];
   let lastError = "";
   const start = Date.now();
-  for (const c of candidates(question, ctx)) {
+  for (const c of candidates(question, ctx, history)) {
     const left = BUDGET_MS - (Date.now() - start);
     if (left < 5_000) break;
     tried.push(c.name);
