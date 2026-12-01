@@ -136,7 +136,7 @@ async function fetchGoogleEvents(hobby: string, cityState: string): Promise<Disc
   try {
     const params = new URLSearchParams({
       engine: "google_events",
-      q: `${hobby} in ${cityState}`,
+      q: `${/events?$/i.test(hobby) ? hobby : `${hobby} events`} in ${cityState}`,
       api_key: apiKey,
     });
     const response = await fetch(`https://serpapi.com/search.json?${params}`, {
