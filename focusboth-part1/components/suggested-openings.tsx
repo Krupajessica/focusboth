@@ -260,7 +260,7 @@ export function SuggestedOpeningsTable({
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
         <input id="roleSearch" aria-label="Search by role" placeholder="Search by role: data engineer, analyst, intern…" value={roleQuery} onChange={(e) => changeFilter(setRoleQuery, e.target.value)} />
         <span className="searchcount">
-          {loading && live === 0 ? "Loading job boards…" : `${total.toLocaleString()} of ${live.toLocaleString()} live · ${employers} employers`}
+          {loading ? (live === 0 ? "Loading job boards…" : "Searching…") : `${total.toLocaleString()} of ${live.toLocaleString()} live · ${employers} employers`}
         </span>
       </div>
 
@@ -337,7 +337,7 @@ export function SuggestedOpeningsTable({
         </div>
       </div>
 
-      <div className="table-wrap table-scroll" ref={scrollRef}>
+      <div className="table-wrap table-scroll" ref={scrollRef} aria-busy={loading} style={{ opacity: loading ? 0.45 : 1, transition: "opacity .2s ease" }}>
         <table>
           {tableHead}
           <tbody>{visible.map(renderRow)}</tbody>
