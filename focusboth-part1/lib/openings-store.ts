@@ -112,7 +112,7 @@ const READERS = { greenhouse, lever, ashby } as const;
 async function readBoard(board: JobBoard): Promise<Opening[]> {
   try {
     const jobs = await READERS[board.ats](board.token);
-    const sponsor = signalForKey(board.dolEmployerKey);
+    const sponsor = board.dolEmployerKey ? signalForKey(board.dolEmployerKey) : null;
     return jobs.filter((job) => job.postedAt && job.title && job.url).map((job) => {
       const [top] = predictSoc(job.title, 1);
       const band = top ? wageBand(top.soc, "I") : null;
@@ -134,6 +134,7 @@ async function readBoard(board: JobBoard): Promise<Opening[]> {
               entryWageP50: band?.p50 ?? null, entryWageN: band?.n ?? 0 }
           : null,
         ...(job.pay !== undefined ? { pay: job.pay } : {}),
+        ...(board.dolEmployerKey ? {} : { unmatched: true }),
       } satisfies Opening;
     });
   } catch {
@@ -179,6 +180,8 @@ export async function loadOpenings(): Promise<OpeningsSnapshot> {
 
 export type OpeningQuery = {
   q: string; location: string; company: string; workType: string; usOnly: boolean; hours: number; minPay: number;
+  /** "yes" = employers with H-1B filings on record, "no" = employers with none found, anything else = both. */
+  sponsor?: string;
   page: number; size: number;
 };
 
@@ -210,6 +213,7 @@ export function searchOpenings(data: OpeningsSnapshot, query: OpeningQuery) {
     (!query.usOnly || isUnitedStates(opening.location)) &&
     (!cutoff || new Date(opening.postedAt).getTime() >= cutoff) &&
     (!query.company || opening.company === query.company) &&
+    (query.sponsor === "yes" ? opening.sponsor !== null : query.sponsor === "no" ? opening.sponsor === null : true) &&
     (!place || opening.location.toLowerCase().includes(place)) &&
     (!query.minPay || (opening.pay ? opening.pay.max >= query.minPay : false)) &&
     matches(opening));
