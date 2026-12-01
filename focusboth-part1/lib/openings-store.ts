@@ -5,6 +5,7 @@
  */
 import { classifyWorkType, isUnitedStates, parseSalary } from "./job-feed";
 import { JOB_BOARDS, type JobBoard } from "./job-boards";
+import { functionFor, levelFor, yearsAsked } from "./job-tags";
 import { signalForKey } from "./sponsorship";
 import { wageBand } from "./soc-wages";
 import { predictSoc } from "./title-model";
@@ -14,7 +15,7 @@ const TTL_MS = 30 * 60 * 1000;
 const REVALIDATE_SECONDS = 1800;
 const CONCURRENCY = 16;
 
-type Raw = { id: string; title: string; location: string; postedAt: string; url: string; pay?: SalaryRange | null };
+type Raw = { id: string; title: string; location: string; postedAt: string; url: string; pay?: SalaryRange | null; years?: number | null };
 
 function saneRange(min?: number | null, max?: number | null): SalaryRange | null {
   if (!min || !max) return null;
@@ -64,6 +65,7 @@ function payFromSummary(summary: string): SalaryRange | null {
 
 type LeverJob = {
   id: string; text: string; hostedUrl: string; createdAt?: number; country?: string; workplaceType?: string;
+  descriptionPlain?: string; additionalPlain?: string; lists?: Array<{ text?: string; content?: string }>;
   categories?: { location?: string; allLocations?: string[] };
   salaryRange?: { min?: number; max?: number; currency?: string; interval?: string };
 };
@@ -80,12 +82,13 @@ async function lever(token: string): Promise<Raw[]> {
       postedAt: job.createdAt ? new Date(job.createdAt).toISOString() : "",
       url: job.hostedUrl,
       pay: annualUsd ? saneRange(job.salaryRange?.min, job.salaryRange?.max) : null,
+      years: yearsAsked([job.descriptionPlain, ...(job.lists ?? []).map((list) => (list.content ?? "").replace(/<[^>]+>/g, " ")), job.additionalPlain].join(" ")),
     };
   });
 }
 
 type AshbyJob = {
-  id: string; title: string; location?: string; publishedAt?: string; jobUrl: string; isListed?: boolean;
+  id: string; title: string; location?: string; publishedAt?: string; jobUrl: string; isListed?: boolean; descriptionPlain?: string;
   address?: { postalAddress?: { addressCountry?: string } };
   compensation?: { scrapeableCompensationSalarySummary?: string | null; compensationTierSummary?: string | null };
 };
@@ -103,6 +106,7 @@ async function ashby(token: string): Promise<Raw[]> {
       postedAt: job.publishedAt ?? "",
       url: job.jobUrl,
       pay: summary ? payFromSummary(summary) : null,
+      years: yearsAsked(job.descriptionPlain ?? ""),
     };
   });
 }
@@ -125,6 +129,8 @@ async function readBoard(board: JobBoard): Promise<Opening[]> {
         role: job.title,
         location: job.location,
         workType: classifyWorkType(job.title),
+        level: levelFor(job.title),
+        jobFunction: functionFor(job.title),
         postedAt: job.postedAt,
         applyUrl: job.url,
         openingsUrl: board.openingsUrl,
@@ -134,6 +140,7 @@ async function readBoard(board: JobBoard): Promise<Opening[]> {
               entryWageP50: band?.p50 ?? null, entryWageN: band?.n ?? 0 }
           : null,
         ...(job.pay !== undefined ? { pay: job.pay } : {}),
+        ...(job.years !== undefined ? { years: job.years } : {}),
         ...(board.dolEmployerKey ? {} : { unmatched: true }),
       } satisfies Opening;
     });
@@ -182,6 +189,9 @@ export type OpeningQuery = {
   q: string; location: string; company: string; workType: string; usOnly: boolean; hours: number; minPay: number;
   /** "yes" = employers with H-1B filings on record, "no" = employers with none found, anything else = both. */
   sponsor?: string;
+  /** Experience level and job function labels from lib/job-tags; empty = any. */
+  level?: string;
+  jobFunction?: string;
   page: number; size: number;
 };
 
@@ -213,6 +223,8 @@ export function searchOpenings(data: OpeningsSnapshot, query: OpeningQuery) {
     (!query.usOnly || isUnitedStates(opening.location)) &&
     (!cutoff || new Date(opening.postedAt).getTime() >= cutoff) &&
     (!query.company || opening.company === query.company) &&
+    (!query.level || opening.level === query.level) &&
+    (!query.jobFunction || opening.jobFunction === query.jobFunction) &&
     (query.sponsor === "yes" ? opening.sponsor !== null : query.sponsor === "no" ? opening.sponsor === null : true) &&
     (!place || opening.location.toLowerCase().includes(place)) &&
     (!query.minPay || (opening.pay ? opening.pay.max >= query.minPay : false)) &&
