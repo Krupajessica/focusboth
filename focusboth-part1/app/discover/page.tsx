@@ -53,7 +53,7 @@ export default function DiscoverPage() {
   const [hobby, setHobby] = useState("Photography");
   const [hobbyOpen, setHobbyOpen] = useState(false);
   const [hobbyIndex, setHobbyIndex] = useState(-1);
-  const [request, setRequest] = useState({ city: "", hobby: "photography", key: 0 });
+  const [request, setRequest] = useState({ city: "", hobby: "photography", hobbyCity: "", key: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -73,6 +73,7 @@ export default function DiscoverPage() {
       setLoading(true);
       try {
         const params = new URLSearchParams({ city: request.city, hobby: request.hobby });
+        if (request.hobbyCity) params.set("hobbyCity", request.hobbyCity);
         const response = await fetch(`/api/events?${params}`);
         if (!response.ok) throw new Error("feed failed");
         const payload = (await response.json()) as {
@@ -143,7 +144,7 @@ export default function DiscoverPage() {
   function searchNearby(event: FormEvent) {
     event.preventDefault();
     const city = place === ALL_US || place === ONLINE ? "" : place.split(",")[0].trim();
-    setRequest({ city, hobby: hobby.trim() || "workshop", key: request.key + 1 });
+    setRequest({ city, hobby: hobby.trim() || "workshop", hobbyCity: request.hobbyCity, key: request.key + 1 });
   }
 
   const hobbyText = hobby.trim();
@@ -155,13 +156,20 @@ export default function DiscoverPage() {
     return [...starts, ...contains];
   }, [hobbyText]);
 
-  function chooseHobby(value: string) {
+  const specificPlace = (value: string) => value !== ALL_US && value !== ONLINE && value !== UNRESOLVED;
+
+  function chooseHobby(value: string, where = place) {
     setHobby(value);
     setHobbyOpen(false);
     setHobbyIndex(-1);
     setKind("Hobby");
-    const city = place === ALL_US || place === ONLINE || place === UNRESOLVED ? "" : place.split(",")[0].trim();
-    setRequest({ city, hobby: value, key: request.key + 1 });
+    const city = specificPlace(where) ? where.split(",")[0].trim() : "";
+    setRequest({ city, hobby: value, hobbyCity: specificPlace(where) ? where : DEFAULT_HOBBY_CITY, key: request.key + 1 });
+  }
+
+  function choosePlace(value: string) {
+    setPlace(value);
+    if (kind === "Hobby" && hobby.trim()) chooseHobby(hobby.trim(), value);
   }
 
   function hobbyKeys(event: KeyboardEvent<HTMLInputElement>) {
@@ -181,7 +189,7 @@ export default function DiscoverPage() {
     }
   }
 
-  const hobbyCity = place === ALL_US || place === ONLINE || place === UNRESOLVED ? DEFAULT_HOBBY_CITY : place;
+  const hobbyCity = specificPlace(place) ? place : DEFAULT_HOBBY_CITY;
   const links = hobbyText ? hobbyLinks(hobbyText, hobbyCity) : [];
 
   return (
@@ -200,7 +208,7 @@ export default function DiscoverPage() {
             {item}
           </button>
         ))}
-        <select id="eventPlace" aria-label="Location in the United States" className="filter" value={place} onChange={(event) => setPlace(event.target.value)}>
+        <select id="eventPlace" aria-label="Location in the United States" className="filter" value={place} onChange={(event) => choosePlace(event.target.value)}>
           {placeOptions.map((option) => (
             <option key={option} value={option}>{option}</option>
           ))}
@@ -229,11 +237,53 @@ export default function DiscoverPage() {
         <input aria-label="Search events" className="filter grow" placeholder="Search title, theme or location" value={query} onChange={(event) => setQuery(event.target.value)} />
       </form>
 
+      {kind === "Hobby" && hobbyText && <h2 className="hobbytitle">{hobbyText} near {hobbyCity}</h2>}
+
+      {loading && <p className="lead">Loading current event feeds…</p>}
+      {error && <div className="alert"><strong>Could not load</strong><span>{error}</span></div>}
+
+      {!loading && !error && (
+        <div className="grid event-grid">
+          {filtered.map((event, index) => {
+            const saved = savedIds.includes(event.id);
+            const featured = index === 0;
+            return (
+              <article className={`card event-card ${featured ? "featured" : ""}`} key={event.id}>
+                <div className="card-head">
+                  <span className="event-date">{event.dateLabel}</span>
+                  {featured ? <span className="chip">Next up</span> : <span className="notice">{event.kind}</span>}
+                </div>
+                {featured && <span className="event-kind">{event.kind}, {event.online ? "online" : event.source === "Google Events" ? event.location : event.place || event.location}</span>}
+                <h3>{event.title}</h3>
+                {!featured && <p className="notice" style={{ margin: 0 }}>{event.online ? "Online" : event.source === "Google Events" ? event.location : event.place || event.location}</p>}
+                {event.prizeLabel && <p className="notice" style={{ color: "var(--lime)", fontWeight: 700, margin: 0 }}>{event.prizeLabel}</p>}
+                <div className="event-tags">
+                  {event.themes.slice(0, 3).map((theme) => <span key={theme}>{theme}</span>)}
+                  <span className="src">Source: {event.source}</span>
+                </div>
+                <div className="actions" style={{ marginTop: "auto", paddingTop: 14 }}>
+                  <a className="btn primary" href={event.url} target="_blank" rel="noreferrer">View event</a>
+                  <button className="btn secondary" onClick={() => saveEvent(event)}>{saved ? "Saved" : "Save"}</button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {!loading && !error && filtered.length === 0 && (
+        <p className="notice">
+          {kind === "Hobby"
+            ? "No listings came back for this hobby. Try the sites below."
+            : "No events match these filters. Clear the search or select another category."}
+        </p>
+      )}
+
       {kind === "Hobby" && (
         <section className="hobbypanel">
           {links.length > 0 && (
             <>
-              <h2>{hobbyText} near {hobbyCity}</h2>
+              <h3>{filtered.length > 0 ? "More on these sites" : "Find it on these sites"}</h3>
               <div className="hobbylinks">
                 {links.map((link) => (
                   <a key={link.site} className="card hobbylink" href={link.url} target="_blank" rel="noopener noreferrer">
@@ -257,46 +307,6 @@ export default function DiscoverPage() {
             </div>
           ))}
         </section>
-      )}
-
-      {loading && <p className="lead">Loading current event feeds…</p>}
-      {error && <div className="alert"><strong>Could not load</strong><span>{error}</span></div>}
-
-      {!loading && !error && (
-        <div className="grid event-grid">
-          {filtered.map((event, index) => {
-            const saved = savedIds.includes(event.id);
-            const featured = index === 0;
-            return (
-              <article className={`card event-card ${featured ? "featured" : ""}`} key={event.id}>
-                <div className="card-head">
-                  <span className="event-date">{event.dateLabel}</span>
-                  {featured ? <span className="chip">Next up</span> : <span className="notice">{event.kind}</span>}
-                </div>
-                {featured && <span className="event-kind">{event.kind}, {event.online ? "online" : event.place || event.location}</span>}
-                <h3>{event.title}</h3>
-                {!featured && <p className="notice" style={{ margin: 0 }}>{event.online ? "Online" : event.place || event.location}</p>}
-                {event.prizeLabel && <p className="notice" style={{ color: "var(--lime)", fontWeight: 700, margin: 0 }}>{event.prizeLabel}</p>}
-                <div className="event-tags">
-                  {event.themes.slice(0, 3).map((theme) => <span key={theme}>{theme}</span>)}
-                  <span className="src">Source: {event.source}</span>
-                </div>
-                <div className="actions" style={{ marginTop: "auto", paddingTop: 14 }}>
-                  <a className="btn primary" href={event.url} target="_blank" rel="noreferrer">View event</a>
-                  <button className="btn secondary" onClick={() => saveEvent(event)}>{saved ? "Saved" : "Save"}</button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
-
-      {!loading && !error && filtered.length === 0 && (
-        <p className="notice">
-          {kind === "Hobby"
-            ? "No ticketed events for this hobby in the feed. Clubs and classes are on the sites linked above."
-            : "No events match these filters. Clear the search or select another category."}
-        </p>
       )}
     </div>
   );
