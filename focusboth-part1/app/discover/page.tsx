@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, KeyboardEvent, useEffect, useMemo, useState } from "react";
 import type { DiscoveryEvent, EventKind } from "@/lib/event-types";
 
 const SAVED_KEY = "focusboth-saved-events-v1";
@@ -8,13 +8,51 @@ const ALL_US = "All United States";
 const ONLINE = "Online";
 const UNRESOLVED = "Outside the US or not specified";
 
+/** A hand-picked list of common weekly hobbies. Not ranked and not drawn from a data source. */
+const HOBBY_GROUPS: Array<{ label: string; items: string[] }> = [
+  {
+    label: "Active",
+    items: ["Running clubs", "Pickleball", "Pilates", "Yoga", "Gym and strength training", "Boxing", "Swimming", "Rock climbing", "Cycling", "Tennis", "Cricket", "Soccer", "Basketball", "Volleyball", "Badminton", "Dance classes", "Salsa and bachata", "Martial arts"],
+  },
+  {
+    label: "Outdoors",
+    items: ["Hiking", "Surfing", "Kayaking and paddleboarding", "Sailing", "Camping", "Birdwatching", "Gardening", "Dog meetups", "Golf"],
+  },
+  {
+    label: "Creative",
+    items: ["Photography", "Painting", "Pottery and ceramics", "Drawing and sketching", "Knitting and crochet", "Creative writing", "Improv and comedy", "Singing and choir", "Music jams", "Film clubs"],
+  },
+  {
+    label: "Social",
+    items: ["Board games", "Book clubs", "Trivia nights", "Social mixers", "Language exchange", "Volunteering", "Karaoke", "Cooking classes", "Wine tasting", "Coffee meetups", "Chess", "Meditation"],
+  },
+];
+const ALL_HOBBIES = HOBBY_GROUPS.flatMap((group) => group.items);
+const DEFAULT_HOBBY_CITY = "San Francisco, CA";
+
+/** Search pages on sites that list community clubs and classes. FocusBoth links out; it does not copy their listings. */
+function hobbyLinks(hobby: string, cityState: string) {
+  const [city, state = ""] = cityState.split(",").map((part) => part.trim());
+  const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const meetup = new URLSearchParams({ keywords: hobby, source: "EVENTS" });
+  if (city && state) meetup.set("location", `us--${state.toLowerCase()}--${city}`);
+  const google = new URLSearchParams({ q: `${hobby} events near ${cityState}`, ibp: "htl;events" });
+  return [
+    { site: "Meetup", note: "Clubs and recurring group meetups", url: `https://www.meetup.com/find/?${meetup}` },
+    { site: "Eventbrite", note: "Classes, workshops and one-off events", url: `https://www.eventbrite.com/d/${slug(state)}--${slug(city)}/${slug(hobby)}/` },
+    { site: "Google Events", note: "Listings gathered from across the web", url: `https://www.google.com/search?${google}` },
+  ];
+}
+
 export default function DiscoverPage() {
   const [events, setEvents] = useState<DiscoveryEvent[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [kind, setKind] = useState<EventKind | "All">("All");
   const [query, setQuery] = useState("");
   const [place, setPlace] = useState(ALL_US);
-  const [hobby, setHobby] = useState("photography");
+  const [hobby, setHobby] = useState("Photography");
+  const [hobbyOpen, setHobbyOpen] = useState(false);
+  const [hobbyIndex, setHobbyIndex] = useState(-1);
   const [request, setRequest] = useState({ city: "", hobby: "photography", key: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -60,6 +98,7 @@ export default function DiscoverPage() {
     for (const event of events) {
       if (event.isUs && !event.online && event.place) inPerson.add(event.place);
     }
+    inPerson.add(DEFAULT_HOBBY_CITY);
     const sorted = [...inPerson].sort((a, b) => a.localeCompare(b));
     const hasOnline = events.some((event) => event.online);
     const hasUnresolved = events.some((event) => !event.isUs && !event.online);
@@ -107,9 +146,47 @@ export default function DiscoverPage() {
     setRequest({ city, hobby: hobby.trim() || "workshop", key: request.key + 1 });
   }
 
+  const hobbyText = hobby.trim();
+  const hobbyMatches = useMemo(() => {
+    const text = hobbyText.toLowerCase();
+    if (!text || ALL_HOBBIES.some((item) => item.toLowerCase() === text)) return ALL_HOBBIES;
+    const starts = ALL_HOBBIES.filter((item) => item.toLowerCase().startsWith(text));
+    const contains = ALL_HOBBIES.filter((item) => !item.toLowerCase().startsWith(text) && item.toLowerCase().includes(text));
+    return [...starts, ...contains];
+  }, [hobbyText]);
+
+  function chooseHobby(value: string) {
+    setHobby(value);
+    setHobbyOpen(false);
+    setHobbyIndex(-1);
+    setKind("Hobby");
+    const city = place === ALL_US || place === ONLINE || place === UNRESOLVED ? "" : place.split(",")[0].trim();
+    setRequest({ city, hobby: value, key: request.key + 1 });
+  }
+
+  function hobbyKeys(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setHobbyOpen(true);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setHobbyIndex((hobbyIndex + step + hobbyMatches.length) % Math.max(1, hobbyMatches.length));
+    } else if (event.key === "Enter" && hobbyOpen && hobbyMatches[hobbyIndex]) {
+      event.preventDefault();
+      chooseHobby(hobbyMatches[hobbyIndex]);
+    } else if (event.key === "Enter" && hobbyText) {
+      event.preventDefault();
+      chooseHobby(hobbyText);
+    } else if (event.key === "Escape") {
+      setHobbyOpen(false);
+    }
+  }
+
+  const hobbyCity = place === ALL_US || place === ONLINE || place === UNRESOLVED ? DEFAULT_HOBBY_CITY : place;
+  const links = hobbyText ? hobbyLinks(hobbyText, hobbyCity) : [];
+
   return (
     <div className="content">
-      <div className="visa-head">
+      <div className="visa-head discover-head">
         <div>
           <div className="eyebrow">Discover</div>
           <h1>Find the room where your next step happens.</h1>
@@ -128,10 +205,59 @@ export default function DiscoverPage() {
             <option key={option} value={option}>{option}</option>
           ))}
         </select>
-        <input id="eventHobby" aria-label="Hobby or interest" className="filter" placeholder="Interest: photography, running…" value={hobby} onChange={(event) => setHobby(event.target.value)} />
-        <button className="filter" type="submit">Refresh</button>
+        <div className="hobbybox" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHobbyOpen(false); }}>
+          <input id="eventHobby" role="combobox" aria-label="Hobby or interest" aria-expanded={hobbyOpen} aria-controls="hobbyOptions" aria-autocomplete="list" autoComplete="off"
+            className="filter" placeholder="Hobby: running, pickleball…" value={hobby}
+            onFocus={() => setHobbyOpen(true)} onKeyDown={hobbyKeys}
+            onChange={(event) => { setHobby(event.target.value); setHobbyOpen(true); setHobbyIndex(-1); }} />
+          {hobbyOpen && (
+            <ul id="hobbyOptions" role="listbox" className="hobbymenu">
+              <li className="hobbymenu-label" role="presentation">Hobbies</li>
+              {hobbyMatches.map((item, index) => (
+                <li key={item} role="option" aria-selected={index === hobbyIndex}>
+                  <button type="button" tabIndex={-1} className={index === hobbyIndex ? "on" : ""} onClick={() => chooseHobby(item)}>{item}</button>
+                </li>
+              ))}
+              {hobbyMatches.length === 0 && (
+                <li role="option" aria-selected={false}>
+                  <button type="button" tabIndex={-1} onClick={() => chooseHobby(hobbyText)}>Search for &ldquo;{hobbyText}&rdquo;</button>
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
         <input aria-label="Search events" className="filter grow" placeholder="Search title, theme or location" value={query} onChange={(event) => setQuery(event.target.value)} />
       </form>
+
+      {kind === "Hobby" && (
+        <section className="hobbypanel">
+          {links.length > 0 && (
+            <>
+              <h2>{hobbyText} near {hobbyCity}</h2>
+              <div className="hobbylinks">
+                {links.map((link) => (
+                  <a key={link.site} className="card hobbylink" href={link.url} target="_blank" rel="noopener noreferrer">
+                    <strong>{link.site}</strong>
+                    <span>{link.note}</span>
+                    <em>Open {hobbyText.toLowerCase()} on {link.site}</em>
+                  </a>
+                ))}
+              </div>
+              <p className="notice">These open a search on each site in a new tab. FocusBoth does not copy their listings, so what you see there is live. Change the city with the location menu.</p>
+            </>
+          )}
+          {HOBBY_GROUPS.map((group) => (
+            <div className="hobbygroup" key={group.label}>
+              <span>{group.label}</span>
+              <div className="filter-row">
+                {group.items.map((item) => (
+                  <button type="button" key={item} className={`filter ${item.toLowerCase() === hobbyText.toLowerCase() ? "active" : ""}`} onClick={() => chooseHobby(item)}>{item}</button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       {loading && <p className="lead">Loading current event feeds…</p>}
       {error && <div className="alert"><strong>Could not load</strong><span>{error}</span></div>}
@@ -166,7 +292,11 @@ export default function DiscoverPage() {
       )}
 
       {!loading && !error && filtered.length === 0 && (
-        <p className="notice">No events match these filters. Clear the search or select another category.</p>
+        <p className="notice">
+          {kind === "Hobby"
+            ? "No ticketed events for this hobby in the feed. Clubs and classes are on the sites linked above."
+            : "No events match these filters. Clear the search or select another category."}
+        </p>
       )}
     </div>
   );
