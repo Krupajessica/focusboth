@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
     usOnly: params.get("us") !== "0",
     hours: Number(params.get("hours")) || 0,
     minPay: Number(params.get("minPay")) || 0,
+    sponsor: params.get("sponsor") ?? "any",
     page: Number(params.get("page")) || 0,
     size: Number(params.get("size")) || 25,
   });
