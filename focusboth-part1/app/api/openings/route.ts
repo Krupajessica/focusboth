@@ -16,6 +16,8 @@ export async function GET(request: NextRequest) {
     hours: Number(params.get("hours")) || 0,
     minPay: Number(params.get("minPay")) || 0,
     sponsor: params.get("sponsor") ?? "any",
+    level: params.get("level") ?? "",
+    jobFunction: params.get("function") ?? "",
     page: Number(params.get("page")) || 0,
     size: Number(params.get("size")) || 25,
   });
