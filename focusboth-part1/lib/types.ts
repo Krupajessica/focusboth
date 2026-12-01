@@ -45,6 +45,12 @@ export type Opening = {
   postedAt: string;
   applyUrl: string;
   openingsUrl: string;
+  /** Which job-board system the posting came from. */
+  ats?: "greenhouse" | "lever" | "ashby" | "web";
+  /** Pay published with the listing itself. Absent for Greenhouse, where it is read from the posting body on demand. */
+  pay?: SalaryRange | null;
+  /** For wider-web results: the job site the listing was found on. */
+  via?: string;
   /** Employer-level DOL LCA record + model probability. null = no H-1B filings found. */
   sponsor: SponsorSignal | null;
   /** M2 model: predicted SOC occupation for the title + DOL Level I median H-1B wage for it. */
