@@ -34,6 +34,8 @@ describe("server-side posting search", () => {
     expect(searchOpenings(data, { ...base, company: "Globex", workType: "Internship" }).rows.map((r) => r.id)).toEqual(["4"]);
     expect(searchOpenings(data, { ...base, minPay: 250_000 }).rows.map((r) => r.id)).toEqual(["1"]);
     expect(searchOpenings(data, { ...base, location: "austin" }).total).toBe(1);
+    expect(searchOpenings(data, { ...base, sponsor: "yes" }).total).toBe(0);
+    expect(searchOpenings(data, { ...base, sponsor: "no" }).total).toBe(5);
   });
   it("pages results and clamps the page number", () => {
     const result = searchOpenings(data, { ...base, size: 3, page: 9 });
