@@ -51,6 +51,12 @@ export type Opening = {
   pay?: SalaryRange | null;
   /** For wider-web results: the job site the listing was found on. */
   via?: string;
+  /** Seniority read from the job title (rule-based, not employer data). */
+  level?: string;
+  /** Kind of work read from the job title (rule-based, not employer data). */
+  jobFunction?: string;
+  /** Years of experience the posting asks for, when it states one. Absent until the posting text has been read. */
+  years?: number | null;
   /** True when the employer could not be tied to any name in the DOL data, so no H-1B record is shown. */
   unmatched?: boolean;
   /** Employer-level DOL LCA record + model probability. null = no H-1B filings found. */
