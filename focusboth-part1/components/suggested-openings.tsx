@@ -26,12 +26,12 @@ function formatSalary(range: SalaryRange | null | undefined) {
 
 function sponsorCell(opening: Opening) {
   const s = opening.sponsor;
-  if (!s && opening.ats === "web") {
+  if (!s && (opening.ats === "web" || opening.unmatched)) {
     return (
       <div className="sponsorcell">
         <div className="progress"><span style={{ width: "0%" }} /></div>
-        <strong>Not matched</strong>
-        <small>No exact name match in the DOL data. Check the legal name with Add application.</small>
+        <strong>No record found</strong>
+        <small>No H-1B filings under this employer&apos;s name in the DOL data. That is not proof they never sponsor.</small>
       </div>
     );
   }
@@ -85,6 +85,7 @@ export function SuggestedOpeningsTable({
   const [roleQuery, setRoleQuery] = useState("");
   const [company, setCompany] = useState("All employers");
   const [minSalary, setMinSalary] = useState(0);
+  const [sponsorFilter, setSponsorFilter] = useState("any");
   const [pageSize, setPageSize] = useState(25);
   const [page, setPage] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
@@ -106,6 +107,7 @@ export function SuggestedOpeningsTable({
             us: usOnly ? "1" : "0",
             hours: String(postedHours),
             minPay: String(minSalary),
+            sponsor: sponsorFilter,
             page: String(page),
             size: String(pageSize),
           });
@@ -135,7 +137,7 @@ export function SuggestedOpeningsTable({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [company, locationQuery, minSalary, page, pageSize, postedHours, reloadKey, roleQuery, usOnly, workType]);
+  }, [company, locationQuery, minSalary, page, pageSize, postedHours, reloadKey, roleQuery, sponsorFilter, usOnly, workType]);
 
   const visible = useMemo(() => openings.filter((opening) => !trackedKeys.has(opening.applyUrl)), [openings, trackedKeys]);
   const safePage = Math.min(page, pageCount - 1);
@@ -258,6 +260,11 @@ export function SuggestedOpeningsTable({
         </button>
         <select id="postedWindow" aria-label="Posted within" className="filter" value={postedHours} onChange={(e) => changeFilter(setPostedHours, Number(e.target.value))}>
           {POSTED_WINDOWS.map((item) => <option key={item.hours} value={item.hours}>Posted: {item.label.toLowerCase()}</option>)}
+        </select>
+        <select id="sponsorFilter" aria-label="H-1B record" className="filter" value={sponsorFilter} onChange={(e) => changeFilter(setSponsorFilter, e.target.value)}>
+          <option value="any">H-1B record: any</option>
+          <option value="yes">H-1B record: has filings</option>
+          <option value="no">H-1B record: none found</option>
         </select>
         <select id="companyTab" aria-label="Employer" className="filter" value={company} onChange={(e) => changeFilter(setCompany, e.target.value)}>
           {["All employers", ...companies].map((item) => <option key={item}>{item}</option>)}
