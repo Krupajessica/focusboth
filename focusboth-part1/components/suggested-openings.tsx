@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatRelativeTime } from "@/lib/job-feed";
+import { JOB_FUNCTIONS, LEVELS } from "@/lib/job-tags";
 import type { Opening, SalaryRange, WorkType } from "@/lib/types";
 import { Status } from "./ui";
 
@@ -75,6 +76,7 @@ export function SuggestedOpeningsTable({
   const [employers, setEmployers] = useState(0);
   const [companies, setCompanies] = useState<string[]>([]);
   const [salaries, setSalaries] = useState<SalaryMap>({});
+  const [yearsRead, setYearsRead] = useState<Record<string, number | null>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -86,6 +88,8 @@ export function SuggestedOpeningsTable({
   const [company, setCompany] = useState("All employers");
   const [minSalary, setMinSalary] = useState(0);
   const [sponsorFilter, setSponsorFilter] = useState("any");
+  const [level, setLevel] = useState("");
+  const [jobFunction, setJobFunction] = useState("");
   const [pageSize, setPageSize] = useState(25);
   const [page, setPage] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
@@ -108,6 +112,8 @@ export function SuggestedOpeningsTable({
             hours: String(postedHours),
             minPay: String(minSalary),
             sponsor: sponsorFilter,
+            level,
+            function: jobFunction,
             page: String(page),
             size: String(pageSize),
           });
@@ -137,17 +143,18 @@ export function SuggestedOpeningsTable({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [company, locationQuery, minSalary, page, pageSize, postedHours, reloadKey, roleQuery, sponsorFilter, usOnly, workType]);
+  }, [company, jobFunction, level, locationQuery, minSalary, page, pageSize, postedHours, reloadKey, roleQuery, sponsorFilter, usOnly, workType]);
 
   const visible = useMemo(() => openings.filter((opening) => !trackedKeys.has(opening.applyUrl)), [openings, trackedKeys]);
   const safePage = Math.min(page, pageCount - 1);
 
   const payFor = (opening: Opening) => (opening.pay !== undefined ? opening.pay : salaries[opening.id]);
+  const yearsFor = (opening: Opening) => (opening.years !== undefined ? opening.years : yearsRead[opening.id]);
 
   // Greenhouse keeps pay in the posting body, so it is read only for the rows on screen.
   useEffect(() => {
     const missing = visible
-      .filter((opening) => opening.pay === undefined && (opening.ats ?? "greenhouse") === "greenhouse" && !(opening.id in salaries))
+      .filter((opening) => (opening.pay === undefined || opening.years === undefined) && (opening.ats ?? "greenhouse") === "greenhouse" && !(opening.id in salaries))
       .slice(0, 60);
     if (missing.length === 0) return;
 
@@ -162,8 +169,10 @@ export function SuggestedOpeningsTable({
           }),
         });
         if (!response.ok) return;
-        const payload = (await response.json()) as { salaries: SalaryMap };
-        if (!cancelled) setSalaries((current) => ({ ...current, ...payload.salaries }));
+        const payload = (await response.json()) as { salaries: SalaryMap; years?: Record<string, number | null> };
+        if (cancelled) return;
+        setSalaries((current) => ({ ...current, ...payload.salaries }));
+        setYearsRead((current) => ({ ...current, ...(payload.years ?? {}) }));
       } catch {
         // Pay stays "Not published" if the lookup fails; the row is still usable.
       }
@@ -200,6 +209,12 @@ export function SuggestedOpeningsTable({
               {opening.occupation.entryWageP50
                 ? ` · H-1B entry-level median $${Math.round(opening.occupation.entryWageP50 / 1000)}k`
                 : ""}
+            </small>
+          )}
+          {opening.level && (
+            <small>
+              {opening.level}{opening.jobFunction ? ` · ${opening.jobFunction}` : ""}
+              {typeof yearsFor(opening) === "number" ? ` · asks for ${yearsFor(opening)}+ years` : ""}
             </small>
           )}
           {opening.via && <small>Found on {opening.via}</small>}
@@ -260,6 +275,14 @@ export function SuggestedOpeningsTable({
         </button>
         <select id="postedWindow" aria-label="Posted within" className="filter" value={postedHours} onChange={(e) => changeFilter(setPostedHours, Number(e.target.value))}>
           {POSTED_WINDOWS.map((item) => <option key={item.hours} value={item.hours}>Posted: {item.label.toLowerCase()}</option>)}
+        </select>
+        <select id="levelFilter" aria-label="Experience level" className="filter" value={level} onChange={(e) => changeFilter(setLevel, e.target.value)}>
+          <option value="">Experience: any level</option>
+          {LEVELS.map((item) => <option key={item} value={item}>{item}</option>)}
+        </select>
+        <select id="functionFilter" aria-label="Job function" className="filter" value={jobFunction} onChange={(e) => changeFilter(setJobFunction, e.target.value)}>
+          <option value="">Job function: any</option>
+          {JOB_FUNCTIONS.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
         <select id="sponsorFilter" aria-label="H-1B record" className="filter" value={sponsorFilter} onChange={(e) => changeFilter(setSponsorFilter, e.target.value)}>
           <option value="any">H-1B record: any</option>
