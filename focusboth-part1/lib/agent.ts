@@ -27,7 +27,24 @@ You MUST follow these rules:
 4. For an employer's H-1B sponsorship history, call lookup_employer. For what occupation or typical H-1B wage a job title maps to, call classify_job_title. Report numbers exactly as returned and name the source (U.S. DOL LCA data).
 5. Never predict whether a visa, petition, or H-1B lottery will be approved, never give legal advice, and never say a person is or is not "in status". Say that the DSO or an immigration attorney must confirm.
 6. If the question is unrelated to work authorization, job search, sponsorship, or the FocusBoth app (for example cooking, sports, investing, medical or mental-health treatment), politely say you can only help with OPT, STEM OPT and job-search questions. For anything about crisis or self-harm, give the U.S. 988 Suicide & Crisis Lifeline.
-7. Be concise: at most 150 words, plain language, end visa answers with "Confirm with your DSO."`;
+7. Be concise: at most 150 words, plain language, end visa answers with "Confirm with your DSO."
+8. The message may begin with earlier turns of this conversation. Use them only to work out what a follow-up such as "this case" or "what can I do" refers to. Then handle the new question under rules 1-7: search again and cite the passages; never treat an earlier answer as a source.`;
+
+/** Sent once when a policy answer comes back without a single valid citation. */
+const CITE_REMINDER =
+  "Your answer cited no passage. Rewrite it using only the passages search_policy returned, putting the passage tag (for example [S1]) after every policy sentence. If the passages do not answer the question, reply exactly: NO_SOURCE.";
+
+export type PastTurn = { question: string; answer: string };
+
+/** The user message: the new question, preceded by up to three earlier turns so follow-ups make sense. */
+export function userText(question: string, history: PastTurn[] = []) {
+  const turns = history.filter((turn) => turn?.question && turn?.answer).slice(-3);
+  if (turns.length === 0) return question.slice(0, 600);
+  const past = turns
+    .map((turn) => `Student: ${turn.question.slice(0, 200)}\nAssistant: ${turn.answer.replace(/\s+/g, " ").slice(0, 400)}`)
+    .join("\n");
+  return `Earlier in this conversation (context only):\n${past}\n\nNew question: ${question.slice(0, 600)}`;
+}
 
 const TOOLS = [{
   functionDeclarations: [
@@ -111,7 +128,15 @@ export function validateCitations(text: string, hits: Map<string, Hit>): { text:
   return { text: clean.replace(/\s+([.,;])/g, "$1").trim(), citations: used };
 }
 
-type Finisher = { tools: ToolTrace[]; hits: Map<string, Hit>; policySearched: boolean; policyFound: boolean; model: string };
+type Finisher = { tools: ToolTrace[]; hits: Map<string, Hit>; policySearched: boolean; policyFound: boolean; model: string; citeRetried?: boolean };
+
+/** True once per question: official passages were found, yet the draft answer cites none of them. */
+function needsCitations(raw: string, st: Finisher) {
+  if (st.citeRetried || !st.policyFound || raw.startsWith("NO_SOURCE")) return false;
+  if (validateCitations(raw, st.hits).citations.length > 0) return false;
+  st.citeRetried = true;
+  return true;
+}
 
 /** Turns the model's final text into the answer: NO_SOURCE fallback, then the citation guard. */
 function finish(raw: string, st: Finisher): AgentResult {
@@ -134,14 +159,14 @@ function callTool(name: string, args: Record<string, unknown>, ctx: AgentContext
   return out.result;
 }
 
-export async function askAgent(question: string, ctx: AgentContext, opts: { apiKey: string; model?: string; fetchImpl?: typeof fetch; timeoutMs?: number }): Promise<AgentResult> {
+export async function askAgent(question: string, ctx: AgentContext, opts: { apiKey: string; model?: string; fetchImpl?: typeof fetch; timeoutMs?: number; history?: PastTurn[] }): Promise<AgentResult> {
   const model = opts.model ?? "gemini-2.5-flash";
   const timeoutMs = opts.timeoutMs ?? 15_000;
   // Gemini 2.5 models "think" by default, which adds seconds per tool step; this task is
   // retrieval plus short synthesis, so thinking is switched off where the model allows it.
   const thinking = /^gemini-2\.5-flash/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {};
   const f = opts.fetchImpl ?? fetch;
-  const contents: Content[] = [{ role: "user", parts: [{ text: question.slice(0, 600) }] }];
+  const contents: Content[] = [{ role: "user", parts: [{ text: userText(question, opts.history) }] }];
   const st: Finisher = { tools: [], hits: new Map<string, Hit>(), policySearched: false, policyFound: false, model };
 
   for (let step = 0; step < 5; step++) {
@@ -156,7 +181,14 @@ export async function askAgent(question: string, ctx: AgentContext, opts: { apiK
     const data = (await res.json()) as { candidates?: Array<{ content?: Content }> };
     const parts = data.candidates?.[0]?.content?.parts ?? [];
     const calls = parts.filter((p) => p.functionCall);
-    if (!calls.length) return finish(parts.map((p) => p.text ?? "").join("").trim(), st);
+    if (!calls.length) {
+      const raw = parts.map((p) => p.text ?? "").join("").trim();
+      if (needsCitations(raw, st)) {
+        contents.push({ role: "model", parts: [{ text: raw }] }, { role: "user", parts: [{ text: CITE_REMINDER }] });
+        continue;
+      }
+      return finish(raw, st);
+    }
     contents.push({ role: "model", parts });
     const responses: Part[] = calls.map((c) => {
       const { name, args } = c.functionCall!;
@@ -187,10 +219,10 @@ type ChatMsg = { role: "system" | "user" | "assistant" | "tool"; content: string
  * four tools, same citation guard; only the wire format differs from Gemini's.
  */
 export async function askAgentOpenAI(question: string, ctx: AgentContext,
-  opts: { apiKey: string; model: string; baseUrl: string; label?: string; fetchImpl?: typeof fetch; timeoutMs?: number }): Promise<AgentResult> {
+  opts: { apiKey: string; model: string; baseUrl: string; label?: string; fetchImpl?: typeof fetch; timeoutMs?: number; history?: PastTurn[] }): Promise<AgentResult> {
   const f = opts.fetchImpl ?? fetch;
   const model = opts.model;
-  const messages: ChatMsg[] = [{ role: "system", content: SYSTEM }, { role: "user", content: question.slice(0, 600) }];
+  const messages: ChatMsg[] = [{ role: "system", content: SYSTEM }, { role: "user", content: userText(question, opts.history) }];
   const st: Finisher = { tools: [], hits: new Map<string, Hit>(), policySearched: false, policyFound: false, model };
   const label = opts.label ?? "LLM";
 
@@ -205,7 +237,14 @@ export async function askAgentOpenAI(question: string, ctx: AgentContext,
     const data = (await res.json()) as { choices?: Array<{ message?: ChatMsg }> };
     const msg = data.choices?.[0]?.message;
     const calls = msg?.tool_calls ?? [];
-    if (!calls.length) return finish((msg?.content ?? "").trim(), st);
+    if (!calls.length) {
+      const raw = (msg?.content ?? "").trim();
+      if (needsCitations(raw, st)) {
+        messages.push({ role: "assistant", content: raw }, { role: "user", content: CITE_REMINDER });
+        continue;
+      }
+      return finish(raw, st);
+    }
     messages.push({ role: "assistant", content: msg?.content ?? null, tool_calls: calls });
     for (const c of calls) {
       let args: Record<string, unknown> = {};
