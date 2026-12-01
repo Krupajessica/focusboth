@@ -117,19 +117,71 @@ async function fetchTicketmaster(city: string, keyword: string, kind: "Tech even
   }
 }
 
+type SerpEvent = {
+  title?: string;
+  link?: string;
+  date?: { start_date?: string; when?: string };
+  address?: string[];
+  venue?: { name?: string; link?: string };
+  ticket_info?: Array<{ link?: string }>;
+};
+
+/** Google's events results for one hobby in one city, read through SerpApi. Off unless SERPAPI_KEY is set. */
+async function fetchGoogleEvents(hobby: string, cityState: string): Promise<DiscoveryEvent[]> {
+  const apiKey = process.env.SERPAPI_KEY?.trim();
+  if (!apiKey || !hobby || !cityState) return [];
+  try {
+    const params = new URLSearchParams({
+      engine: "google_events",
+      q: `${hobby} in ${cityState}`,
+      api_key: apiKey,
+    });
+    const response = await fetch(`https://serpapi.com/search.json?${params}`, {
+      next: { revalidate },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) return [];
+    const payload = (await response.json()) as { events_results?: SerpEvent[] };
+    const resolved = resolvePlace(cityState, false);
+    return (payload.events_results ?? []).flatMap((event, index) => {
+      const url = event.link || event.ticket_info?.find((ticket) => ticket.link)?.link || event.venue?.link;
+      if (!event.title || !url) return [];
+      const where = [...new Set([event.venue?.name, ...(event.address ?? [])].filter(Boolean))].join(" · ");
+      return [{
+        id: `google:${hobby}:${cityState}:${index}:${event.title}`,
+        title: event.title,
+        kind: "Hobby",
+        source: "Google Events",
+        location: where || cityState,
+        online: false,
+        place: resolved.label || cityState,
+        state: resolved.state,
+        isUs: true,
+        dateLabel: event.date?.when || event.date?.start_date || "Date on the event page",
+        url,
+        themes: [hobby],
+      } satisfies DiscoveryEvent];
+    });
+  } catch {
+    return [];
+  }
+}
+
 export async function GET(request: NextRequest) {
   const city = request.nextUrl.searchParams.get("city")?.trim() ?? "";
   const hobby = request.nextUrl.searchParams.get("hobby")?.trim() || "workshop";
   const devpostRequests = (["open", "upcoming"] as const).flatMap((status) =>
     [1, 2, 3, 4, 5].map((page) => fetchDevpostPage(status, page)),
   );
-  const [devpostPages, conferences, tech, hobbies] = await Promise.all([
+  const hobbyCity = request.nextUrl.searchParams.get("hobbyCity")?.trim() ?? "";
+  const [devpostPages, conferences, tech, hobbies, googleHobbies] = await Promise.all([
     Promise.all(devpostRequests),
     fetchConferences(revalidate),
     fetchTicketmaster(city, "technology conference", "Tech event"),
     fetchTicketmaster(city, hobby, "Hobby"),
+    fetchGoogleEvents(hobby, hobbyCity),
   ]);
-  const events = [...devpostPages.flat(), ...conferences, ...tech, ...hobbies];
+  const events = [...devpostPages.flat(), ...conferences, ...tech, ...googleHobbies, ...hobbies];
   const unique = Array.from(new Map(events.map((event) => [event.url, event])).values());
   return NextResponse.json({
     events: unique,
@@ -138,6 +190,7 @@ export async function GET(request: NextRequest) {
       devpost: true,
       confsTech: true,
       ticketmaster: Boolean(process.env.TICKETMASTER_API_KEY?.trim()),
+      googleEvents: Boolean(process.env.SERPAPI_KEY?.trim()),
       googleSearch: false,
       instagram: false,
     },
