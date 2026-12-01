@@ -51,6 +51,8 @@ export type Opening = {
   pay?: SalaryRange | null;
   /** For wider-web results: the job site the listing was found on. */
   via?: string;
+  /** True when the employer could not be tied to any name in the DOL data, so no H-1B record is shown. */
+  unmatched?: boolean;
   /** Employer-level DOL LCA record + model probability. null = no H-1B filings found. */
   sponsor: SponsorSignal | null;
   /** M2 model: predicted SOC occupation for the title + DOL Level I median H-1B wage for it. */
