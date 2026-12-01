@@ -155,9 +155,11 @@ async function fetchGoogleEvents(hobby: string, cityState: string): Promise<Disc
     if (!response.ok) return [];
     const resolved = resolvePlace(cityState, false);
     return (payload.events_results ?? []).flatMap((event, index) => {
-      const url = event.link || event.ticket_info?.find((ticket) => ticket.link)?.link || event.venue?.link;
-      if (!event.title || !url) return [];
+      if (!event.title) return [];
       const where = [...new Set([event.venue?.name, ...(event.address ?? [])].filter(Boolean))].join(" · ");
+      // Google's event list rarely carries a direct page link, so fall back to Google's own listing for this event.
+      const lookup = new URLSearchParams({ q: `${event.title} ${event.venue?.name ?? cityState}`, ibp: "htl;events" });
+      const url = event.link || event.ticket_info?.find((ticket) => ticket.link)?.link || `https://www.google.com/search?${lookup}`;
       return [{
         id: `google:${hobby}:${cityState}:${index}:${event.title}`,
         title: event.title,
