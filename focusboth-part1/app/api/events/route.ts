@@ -126,6 +126,18 @@ type SerpEvent = {
   ticket_info?: Array<{ link?: string }>;
 };
 
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** Turns Google's "Dec 5" into a sortable time. Months already behind us are read as next year. */
+function startTime(startDate = "") {
+  const match = /([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})/.exec(startDate);
+  const month = match ? MONTHS.indexOf(match[1].toLowerCase()) : -1;
+  if (!match || month < 0) return Number.MAX_SAFE_INTEGER;
+  const now = new Date();
+  const year = now.getFullYear() + (month < now.getMonth() ? 1 : 0);
+  return new Date(year, month, Number(match[2])).getTime();
+}
+
 /** Last outcome of the Google Events lookup, for troubleshooting. Never contains the key. */
 let googleEventsStatus = "not requested";
 
@@ -141,7 +153,7 @@ async function fetchGoogleEvents(hobby: string, cityState: string): Promise<Disc
     });
     const response = await fetch(`https://serpapi.com/search.json?${params}`, {
       next: { revalidate },
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(6_000),
     });
     const payload = (await response.json().catch(() => ({}))) as { events_results?: SerpEvent[]; error?: string };
     const first = payload.events_results?.[0];
@@ -154,7 +166,11 @@ async function fetchGoogleEvents(hobby: string, cityState: string): Promise<Disc
     ].filter(Boolean).join("; ");
     if (!response.ok) return [];
     const resolved = resolvePlace(cityState, false);
-    return (payload.events_results ?? []).flatMap((event, index) => {
+    const ordered = (payload.events_results ?? [])
+      .map((event, position) => ({ event, position, time: startTime(event.date?.start_date) }))
+      .sort((a, b) => a.time - b.time || a.position - b.position)
+      .map((item) => item.event);
+    return ordered.flatMap((event, index) => {
       if (!event.title) return [];
       const where = [...new Set([event.venue?.name, ...(event.address ?? [])].filter(Boolean))].join(" · ");
       // Google's event list rarely carries a direct page link, so fall back to Google's own listing for this event.
