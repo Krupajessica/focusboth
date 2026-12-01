@@ -38,12 +38,17 @@ export default function AskPage() {
     if (!text || busy) return;
     setBusy(true);
     setQuestion("");
+    // The last three answered turns go along, so a follow-up like "what can I do in this case" is understood.
+    const history = turns
+      .filter((turn) => turn.result)
+      .slice(-3)
+      .map((turn) => ({ question: turn.question, answer: turn.result!.answer }));
     setTurns((t) => [...t, { question: text }]);
     try {
       const res = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text, profile: data.profile, jobs: data.jobs }),
+        body: JSON.stringify({ question: text, profile: data.profile, jobs: data.jobs, history }),
       });
       const payload = await res.json();
       setTurns((t) => [...t.slice(0, -1), { question: text, ...(res.ok ? { result: payload as AgentResult } : { error: payload.error ?? "Request failed" }) }]);
@@ -97,7 +102,16 @@ export default function AskPage() {
               )}
               <div className="askmeta">
                 <Status tone={t.result.grounded ? "good" : "warn"}>{t.result.grounded ? "Cited official sources" : "No policy citation"}</Status>
-                <span>{t.result.grounded ? "Every source tag was checked." : "Used FocusBoth's own data or rules, not a policy passage."} Model: {t.result.model}</span>
+                <span>
+                  {t.result.grounded
+                    ? "Every source tag was checked."
+                    : t.result.tools.some((tool) => tool.name !== "search_policy")
+                      ? "Used FocusBoth's own data or rules, not a policy passage."
+                      : t.result.tools.length > 0
+                        ? "The official rules were searched, but this reply quotes no passage. Treat it as unverified."
+                        : "No sources were used for this reply."}{" "}
+                  Model: {t.result.model}
+                </span>
               </div>
             </article>
           )}
