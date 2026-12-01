@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useCompassStore } from "@/components/compass-store";
 import { Status } from "@/components/ui";
 import type { AgentResult } from "@/lib/agent";
@@ -13,6 +13,13 @@ const EXAMPLES = [
   "How often do I have to report to my DSO on STEM OPT?",
 ];
 
+const TOOL_LABELS: Record<string, string> = {
+  search_policy: "Searched the official rules",
+  lookup_employer: "Looked up employer filings",
+  check_my_visa_clock: "Checked your dates and tracked jobs",
+  classify_job_title: "Matched the job title to an occupation",
+};
+
 type Turn = { question: string; result?: AgentResult; error?: string };
 
 export default function AskPage() {
@@ -20,13 +27,18 @@ export default function AskPage() {
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
+  const endRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (turns.length > 0) endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [turns]);
 
   async function ask(q: string) {
     const text = q.trim();
     if (!text || busy) return;
     setBusy(true);
     setQuestion("");
-    setTurns((t) => [{ question: text }, ...t]);
+    setTurns((t) => [...t, { question: text }]);
     try {
       const res = await fetch("/api/ask", {
         method: "POST",
@@ -34,9 +46,9 @@ export default function AskPage() {
         body: JSON.stringify({ question: text, profile: data.profile, jobs: data.jobs }),
       });
       const payload = await res.json();
-      setTurns((t) => [{ question: text, ...(res.ok ? { result: payload as AgentResult } : { error: payload.error ?? "Request failed" }) }, ...t.slice(1)]);
+      setTurns((t) => [...t.slice(0, -1), { question: text, ...(res.ok ? { result: payload as AgentResult } : { error: payload.error ?? "Request failed" }) }]);
     } catch {
-      setTurns((t) => [{ question: text, error: "Network error. Try again." }, ...t.slice(1)]);
+      setTurns((t) => [...t.slice(0, -1), { question: text, error: "Network error. Try again." }]);
     } finally {
       setBusy(false);
     }
@@ -54,66 +66,57 @@ export default function AskPage() {
   }
 
   return (
-    <div className="content">
-      <section className="hero jobs-hero">
+    <div className="content askchat">
+      <section className="askhead">
         <div className="eyebrow">Ask FocusBoth</div>
         <h1>Answers with sources, not guesses.</h1>
-        <p className="lead">Answers OPT and STEM OPT questions only from official USCIS pages and 8 CFR 214.2, and uses FocusBoth&apos;s own data and rules for your dates and employers.</p>
+        {turns.length === 0 && (
+          <p className="lead">Answers OPT and STEM OPT questions only from official USCIS pages and 8 CFR 214.2, and uses FocusBoth&apos;s own data and rules for your dates and employers.</p>
+        )}
       </section>
 
+      {turns.map((t, i) => (
+        <section className="askturn" key={`${t.question}-${i}`}>
+          <div className="bubble-q">{t.question}</div>
+          {!t.result && !t.error && <p className="askstatus thinking"><span>Searching official sources and FocusBoth data…</span></p>}
+          {t.error && <div className="alert bubble-err"><strong>Unavailable</strong><span>{t.error}</span></div>}
+          {t.result && t.result.tools.length > 0 && (
+            <p className="askstatus">
+              {t.result.tools.map((tool, k) => <span key={k}>{TOOL_LABELS[tool.name] ?? tool.name}: {tool.summary}</span>)}
+            </p>
+          )}
+          {t.result && (
+            <article className="bubble-a">
+              <p className="answer">{renderAnswer(t.result)}</p>
+              {t.result.citations.length > 0 && (
+                <div className="srclist srcgrid">
+                  {t.result.citations.map((c, k) => (
+                    <a key={c.tag} href={c.url} target="_blank" rel="noopener noreferrer"><sup className="cite">{k + 1}</sup><span>{c.title}</span></a>
+                  ))}
+                </div>
+              )}
+              <div className="askmeta">
+                <Status tone={t.result.grounded ? "good" : "warn"}>{t.result.grounded ? "Cited official sources" : "No policy citation"}</Status>
+                <span>{t.result.grounded ? "Every source tag was checked." : "Used FocusBoth's own data or rules, not a policy passage."} Model: {t.result.model}</span>
+              </div>
+            </article>
+          )}
+        </section>
+      ))}
+
+      <div className="filter-row askchips">
+        {EXAMPLES.map((q) => (
+          <button key={q} type="button" className="filter" disabled={busy} onClick={() => void ask(q)}>{q}</button>
+        ))}
+      </div>
       <form className="searchbar" onSubmit={(e: FormEvent) => { e.preventDefault(); void ask(question); }}>
         <input placeholder="Ask about OPT, STEM OPT, an employer, or your tracked jobs…"
           value={question} maxLength={600} onChange={(e) => setQuestion(e.target.value)} aria-label="Your question" />
         <button className="btn primary" type="submit" disabled={busy || !question.trim()}>{busy ? "Thinking…" : "Ask"}</button>
       </form>
-      <div className="filter-row search-filters" style={{ marginBottom: 10 }}>
-        {EXAMPLES.map((q) => (
-          <button key={q} type="button" className="filter" disabled={busy} onClick={() => void ask(q)}>{q}</button>
-        ))}
-      </div>
-      <p className="notice" style={{ textAlign: "center", marginBottom: 26 }}>
+      <p className="notice asknote" ref={endRef}>
         Not legal advice. FocusBoth never predicts visa outcomes; confirm anything about your own case with your DSO. In a crisis in the U.S., call or text 988.
       </p>
-
-      {turns.map((t, i) => (
-        <section className="askturn" key={`${t.question}-${turns.length - i}`}>
-          <article className="card dark askanswer">
-            <div className="eyebrow" style={{ color: "#fff" }}>You asked</div>
-            <h2>{t.question}</h2>
-            {!t.result && !t.error && <p className="brief thinking">Searching official sources and FocusBoth data…</p>}
-            {t.error && <div className="alert"><strong>Unavailable</strong><span>{t.error}</span></div>}
-            {t.result && <p className="answer">{renderAnswer(t.result)}</p>}
-          </article>
-          <div className="askside">
-            <article className="card">
-              <div className="card-head" style={{ marginBottom: 12 }}>
-                <h3>Where this comes from</h3>
-                {t.result && <Status tone={t.result.grounded ? "good" : "warn"}>{t.result.grounded ? "Cited official sources" : "No policy citation"}</Status>}
-              </div>
-              {t.result && t.result.citations.length > 0 ? (
-                <div className="srclist">
-                  {t.result.citations.map((c, k) => (
-                    <a key={c.tag} href={c.url} target="_blank" rel="noopener noreferrer"><sup className="cite">{k + 1}</sup><span>{c.title}</span></a>
-                  ))}
-                </div>
-              ) : (
-                <p className="notice" style={{ margin: 0 }}>{t.result ? "This answer used FocusBoth's own data or rules, not a policy passage." : "Sources appear here with the answer."}</p>
-              )}
-            </article>
-            <article className="card">
-              <h3 style={{ marginBottom: 12 }}>How it was answered</h3>
-              {t.result && t.result.tools.length > 0 ? (
-                <ol className="steplist">
-                  {t.result.tools.map((tool, k) => <li key={k}><i>{k + 1}</i><span><code>{tool.name}</code>: {tool.summary}</span></li>)}
-                  <li><i>{t.result.tools.length + 1}</i><span>Answer written only from those results; every source tag checked. Model: {t.result.model}</span></li>
-                </ol>
-              ) : (
-                <p className="notice" style={{ margin: 0 }}>{t.result ? "No tool was needed for this reply." : "The steps appear here with the answer."}</p>
-              )}
-            </article>
-          </div>
-        </section>
-      ))}
     </div>
   );
 }
