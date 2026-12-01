@@ -182,16 +182,22 @@ export type OpeningQuery = {
   page: number; size: number;
 };
 
-/** Every word must appear in the role or employer. Two-letter words (AI, ML, QA) must match as whole words. */
+/**
+ * Every word must appear in the role; longer words may match the employer instead ("stripe engineer").
+ * Two-letter words (AI, ML, QA) must be whole words in the role, so "AI" does not match "Scale AI" or "maintain".
+ */
 function matcher(q: string) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
   const tests = words.map((word) => {
     const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return word.length <= 2 ? new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`) : new RegExp(escaped);
+    return word.length <= 2
+      ? { role: new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`), company: null }
+      : { role: new RegExp(escaped), company: new RegExp(escaped) };
   });
   return (opening: Opening) => {
-    const text = `${opening.role} ${opening.company}`.toLowerCase();
-    return tests.every((test) => test.test(text));
+    const role = opening.role.toLowerCase();
+    const company = opening.company.toLowerCase();
+    return tests.every((test) => test.role.test(role) || (test.company?.test(company) ?? false));
   };
 }
 
