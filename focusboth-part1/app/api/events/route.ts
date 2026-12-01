@@ -126,6 +126,9 @@ type SerpEvent = {
   ticket_info?: Array<{ link?: string }>;
 };
 
+/** Last outcome of the Google Events lookup, for troubleshooting. Never contains the key. */
+let googleEventsStatus = "not requested";
+
 /** Google's events results for one hobby in one city, read through SerpApi. Off unless SERPAPI_KEY is set. */
 async function fetchGoogleEvents(hobby: string, cityState: string): Promise<DiscoveryEvent[]> {
   const apiKey = process.env.SERPAPI_KEY?.trim();
@@ -140,8 +143,16 @@ async function fetchGoogleEvents(hobby: string, cityState: string): Promise<Disc
       next: { revalidate },
       signal: AbortSignal.timeout(15_000),
     });
+    const payload = (await response.json().catch(() => ({}))) as { events_results?: SerpEvent[]; error?: string };
+    const first = payload.events_results?.[0];
+    googleEventsStatus = [
+      `http ${response.status}`,
+      `${payload.events_results?.length ?? 0} results`,
+      `top-level fields: ${Object.keys(payload).join(",")}`,
+      first ? `event fields: ${Object.keys(first).join(",")}` : "",
+      payload.error ? `error: ${payload.error.slice(0, 160)}` : "",
+    ].filter(Boolean).join("; ");
     if (!response.ok) return [];
-    const payload = (await response.json()) as { events_results?: SerpEvent[] };
     const resolved = resolvePlace(cityState, false);
     return (payload.events_results ?? []).flatMap((event, index) => {
       const url = event.link || event.ticket_info?.find((ticket) => ticket.link)?.link || event.venue?.link;
@@ -162,7 +173,8 @@ async function fetchGoogleEvents(hobby: string, cityState: string): Promise<Disc
         themes: [hobby],
       } satisfies DiscoveryEvent];
     });
-  } catch {
+  } catch (error) {
+    googleEventsStatus = `failed: ${error instanceof Error ? error.name : "unknown"}`;
     return [];
   }
 }
@@ -191,6 +203,7 @@ export async function GET(request: NextRequest) {
       confsTech: true,
       ticketmaster: Boolean(process.env.TICKETMASTER_API_KEY?.trim()),
       googleEvents: Boolean(process.env.SERPAPI_KEY?.trim()),
+      googleEventsStatus,
       googleSearch: false,
       instagram: false,
     },
