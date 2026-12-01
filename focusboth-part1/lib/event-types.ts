@@ -4,7 +4,7 @@ export type DiscoveryEvent = {
   id: string;
   title: string;
   kind: EventKind;
-  source: "Devpost" | "Ticketmaster" | "confs.tech";
+  source: "Devpost" | "Ticketmaster" | "confs.tech" | "Google Events";
   location: string;
   online: boolean;
   /** Normalised US place: "Online", "Austin, TX", or "" when not in the US. */
