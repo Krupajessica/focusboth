@@ -29,6 +29,8 @@ describe("job function from the title", () => {
     ["Forward Deployed Engineer", "Customer and solutions"],
     ["Staff Software Engineer - Compiler & Spark Runtime", "Engineering"],
     ["Product Designer", "Design"],
+    ["Senior Designer, Brand Creative", "Design"],
+    ["Brand Marketing Manager", "Marketing"],
     ["Group Product Manager, Lucie Platform", "Product and program"],
     ["Payroll Analyst", "Finance and accounting"],
     ["Assistant General Counsel", "Legal and compliance"],
