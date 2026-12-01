@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatRelativeTime, isUnitedStates } from "@/lib/job-feed";
+import { formatRelativeTime } from "@/lib/job-feed";
 import type { Opening, SalaryRange, WorkType } from "@/lib/types";
 import { Status } from "./ui";
 
-const PAGE_SIZES = [10, 25, 50, 100, 0] as const;
+const PAGE_SIZES = [10, 25, 50, 100] as const;
 const POSTED_WINDOWS = [
   { label: "Last 24 hours", hours: 24 },
   { label: "Last 3 days", hours: 72 },
@@ -26,6 +26,15 @@ function formatSalary(range: SalaryRange | null | undefined) {
 
 function sponsorCell(opening: Opening) {
   const s = opening.sponsor;
+  if (!s && opening.ats === "web") {
+    return (
+      <div className="sponsorcell">
+        <div className="progress"><span style={{ width: "0%" }} /></div>
+        <strong>Not matched</strong>
+        <small>No exact name match in the DOL data. Check the legal name with Add application.</small>
+      </div>
+    );
+  }
   if (!s) {
     return (
       <div className="sponsorcell">
@@ -60,10 +69,14 @@ export function SuggestedOpeningsTable({
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [openings, setOpenings] = useState<Opening[]>([]);
+  const [total, setTotal] = useState(0);
+  const [pageCount, setPageCount] = useState(1);
+  const [live, setLive] = useState(0);
+  const [employers, setEmployers] = useState(0);
+  const [companies, setCompanies] = useState<string[]>([]);
   const [salaries, setSalaries] = useState<SalaryMap>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [fetchedAt, setFetchedAt] = useState("");
 
   const [workType, setWorkType] = useState<WorkFilter>("All");
   const [usOnly, setUsOnly] = useState(true);
@@ -76,61 +89,64 @@ export function SuggestedOpeningsTable({
   const [page, setPage] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
 
+  const [web, setWeb] = useState<{ query: string; rows: Opening[]; note: string; busy: boolean } | null>(null);
+
+  // The search runs on the server; wait for a pause in typing before asking.
   useEffect(() => {
     let cancelled = false;
-
-    void (async () => {
-      try {
-        const response = await fetch("/api/openings");
-        if (!response.ok) throw new Error(`Feed responded ${response.status}`);
-        const payload = (await response.json()) as { openings: Opening[]; fetchedAt: string };
-        if (cancelled) return;
-        setOpenings(payload.openings);
-        setFetchedAt(payload.fetchedAt);
-        setError("");
-      } catch {
-        if (!cancelled) setError("Could not reach the job boards. Check your connection and retry.");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
+    const timer = setTimeout(() => {
+      void (async () => {
+        setLoading(true);
+        try {
+          const params = new URLSearchParams({
+            q: roleQuery.trim(),
+            location: locationQuery.trim(),
+            company: company === "All employers" ? "" : company,
+            type: workType,
+            us: usOnly ? "1" : "0",
+            hours: String(postedHours),
+            minPay: String(minSalary),
+            page: String(page),
+            size: String(pageSize),
+          });
+          const response = await fetch(`/api/openings?${params}`);
+          if (!response.ok) throw new Error(`Feed responded ${response.status}`);
+          const payload = (await response.json()) as {
+            openings: Opening[]; total: number; page: number; pages: number; live: number; employers: number; companies: string[];
+          };
+          if (cancelled) return;
+          setOpenings(payload.openings);
+          setTotal(payload.total);
+          setPageCount(payload.pages);
+          setLive(payload.live);
+          setEmployers(payload.employers);
+          setCompanies(payload.companies);
+          if (payload.page !== page) setPage(payload.page);
+          setError("");
+        } catch {
+          if (!cancelled) setError("Could not reach the job boards. Check your connection and retry.");
+        } finally {
+          if (!cancelled) setLoading(false);
+        }
+      })();
+    }, 280);
 
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [reloadKey]);
+  }, [company, locationQuery, minSalary, page, pageSize, postedHours, reloadKey, roleQuery, usOnly, workType]);
 
-  const filtered = useMemo(() => {
-    const locationText = locationQuery.trim().toLowerCase();
-    const roleText = roleQuery.trim().toLowerCase();
-    const feedTime = fetchedAt ? new Date(fetchedAt).getTime() : 0;
-    const cutoff = postedHours && feedTime ? feedTime - postedHours * 3_600_000 : 0;
-
-    return openings
-      .filter((opening) => !trackedKeys.has(opening.applyUrl))
-      .filter((opening) => workType === "All" || opening.workType === workType)
-      .filter((opening) => !usOnly || isUnitedStates(opening.location))
-      .filter((opening) => !cutoff || new Date(opening.postedAt).getTime() >= cutoff)
-      .filter((opening) => company === "All employers" || opening.company === company)
-      .filter((opening) => !locationText || opening.location.toLowerCase().includes(locationText))
-      .filter((opening) => !roleText || opening.role.toLowerCase().includes(roleText))
-      .filter((opening) => {
-        if (!minSalary) return true;
-        const range = salaries[opening.id];
-        return range ? range.max >= minSalary : false;
-      });
-  }, [company, fetchedAt, locationQuery, minSalary, openings, postedHours, roleQuery, salaries, trackedKeys, usOnly, workType]);
-
-  const size = pageSize === 0 ? Math.max(filtered.length, 1) : pageSize;
-  const pageCount = Math.max(1, Math.ceil(filtered.length / size));
+  const visible = useMemo(() => openings.filter((opening) => !trackedKeys.has(opening.applyUrl)), [openings, trackedKeys]);
   const safePage = Math.min(page, pageCount - 1);
-  const visible = useMemo(
-    () => filtered.slice(safePage * size, safePage * size + size),
-    [filtered, safePage, size],
-  );
 
+  const payFor = (opening: Opening) => (opening.pay !== undefined ? opening.pay : salaries[opening.id]);
+
+  // Greenhouse keeps pay in the posting body, so it is read only for the rows on screen.
   useEffect(() => {
-    const missing = visible.filter((opening) => !(opening.id in salaries)).slice(0, 60);
+    const missing = visible
+      .filter((opening) => opening.pay === undefined && (opening.ats ?? "greenhouse") === "greenhouse" && !(opening.id in salaries))
+      .slice(0, 60);
     if (missing.length === 0) return;
 
     let cancelled = false;
@@ -156,9 +172,64 @@ export function SuggestedOpeningsTable({
     };
   }, [salaries, visible]);
 
-  const companies = useMemo(
-    () => ["All employers", ...Array.from(new Set(openings.map((opening) => opening.company))).sort()],
-    [openings],
+  async function searchWeb() {
+    const query = roleQuery.trim();
+    if (!query) return;
+    setWeb({ query, rows: [], note: "", busy: true });
+    try {
+      const params = new URLSearchParams({ q: query, location: locationQuery.trim() });
+      const response = await fetch(`/api/openings/web?${params}`);
+      const payload = (await response.json()) as { openings?: Opening[]; note?: string };
+      setWeb({ query, rows: payload.openings ?? [], note: payload.note ?? "", busy: false });
+    } catch {
+      setWeb({ query, rows: [], note: "The wider-web search could not be reached. Try again.", busy: false });
+    }
+  }
+
+  function renderRow(opening: Opening) {
+    return (
+      <tr key={opening.id}>
+        <td>
+          <strong>{opening.company}</strong>
+          <small>{opening.role}</small>
+          {opening.occupation && (
+            <small title={`Model confidence ${Math.round(opening.occupation.probability * 100)}%`}>
+              {opening.occupation.soc} {opening.occupation.title}
+              {opening.occupation.entryWageP50
+                ? ` · H-1B entry-level median $${Math.round(opening.occupation.entryWageP50 / 1000)}k`
+                : ""}
+            </small>
+          )}
+          {opening.via && <small>Found on {opening.via}</small>}
+        </td>
+        <td>{opening.location}</td>
+        <td><Status tone={opening.workType === "Internship" ? "warn" : "good"}>{opening.workType}</Status></td>
+        <td>{formatRelativeTime(opening.postedAt)}</td>
+        <td>{formatSalary(payFor(opening))}</td>
+        <td>{sponsorCell(opening)}</td>
+        <td>
+          <div className="actions">
+            <button className="btn primary" onClick={() => onApply(opening)}>Apply</button>
+            <button className="btn secondary" onClick={() => onTrack(opening)}>Track</button>
+          </div>
+          <small>{opening.ats === "web" ? `Opens the listing on ${opening.via ?? "the job site"}` : "Opens this exact posting"}</small>
+        </td>
+      </tr>
+    );
+  }
+
+  const tableHead = (
+    <thead>
+      <tr>
+        <th>Employer / role</th>
+        <th>Location</th>
+        <th>Type</th>
+        <th>Posted</th>
+        <th>Advertised pay</th>
+        <th title="U.S. DOL LCA filings and model probability of a new-hire H-1B filing next quarter">H-1B sponsor record (DOL)</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
   );
 
   function changeFilter<T>(setter: (value: T) => void, value: T) {
@@ -172,7 +243,7 @@ export function SuggestedOpeningsTable({
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
         <input id="roleSearch" aria-label="Search by role" placeholder="Search by role: data engineer, analyst, intern…" value={roleQuery} onChange={(e) => changeFilter(setRoleQuery, e.target.value)} />
         <span className="searchcount">
-          {loading ? "Loading job boards…" : `${filtered.length.toLocaleString()} of ${openings.length.toLocaleString()} live`}
+          {loading && live === 0 ? "Loading job boards…" : `${total.toLocaleString()} of ${live.toLocaleString()} live · ${employers} employers`}
         </span>
       </div>
 
@@ -189,7 +260,7 @@ export function SuggestedOpeningsTable({
           {POSTED_WINDOWS.map((item) => <option key={item.hours} value={item.hours}>Posted: {item.label.toLowerCase()}</option>)}
         </select>
         <select id="companyTab" aria-label="Employer" className="filter" value={company} onChange={(e) => changeFilter(setCompany, e.target.value)}>
-          {companies.map((item) => <option key={item}>{item}</option>)}
+          {["All employers", ...companies].map((item) => <option key={item}>{item}</option>)}
         </select>
         <input id="locationSearch" aria-label="Location" className="filter" placeholder="Location: Seattle, remote…" value={locationQuery} onChange={(e) => changeFilter(setLocationQuery, e.target.value)} />
         <label className="filter payfilter" htmlFor="minSalary" title="Employers are not required to publish pay. Setting a minimum hides roles with no published range.">
@@ -223,7 +294,7 @@ export function SuggestedOpeningsTable({
             }}
           >
             {PAGE_SIZES.map((item) => (
-              <option key={item} value={item}>{item === 0 ? "All results" : `${item} rows`}</option>
+              <option key={item} value={item}>{item} rows</option>
             ))}
           </select>
           <button className="btn secondary" type="button" onClick={() => scrollRef.current?.scrollBy({ top: -280, behavior: "smooth" })}>Scroll up</button>
@@ -238,54 +309,36 @@ export function SuggestedOpeningsTable({
 
       <div className="table-wrap table-scroll" ref={scrollRef}>
         <table>
-          <thead>
-            <tr>
-              <th>Employer / role</th>
-              <th>Location</th>
-              <th>Type</th>
-              <th>Posted</th>
-              <th>Advertised pay</th>
-              <th title="U.S. DOL LCA filings and model probability of a new-hire H-1B filing next quarter">H-1B sponsor record (DOL)</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((opening) => {
-              return (
-                <tr key={opening.id}>
-                  <td>
-                    <strong>{opening.company}</strong>
-                    <small>{opening.role}</small>
-                    {opening.occupation && (
-                      <small title={`Model confidence ${Math.round(opening.occupation.probability * 100)}%`}>
-                        {opening.occupation.soc} {opening.occupation.title}
-                        {opening.occupation.entryWageP50
-                          ? ` · H-1B entry-level median $${Math.round(opening.occupation.entryWageP50 / 1000)}k`
-                          : ""}
-                      </small>
-                    )}
-                  </td>
-                  <td>{opening.location}</td>
-                  <td><Status tone={opening.workType === "Internship" ? "warn" : "good"}>{opening.workType}</Status></td>
-                  <td>{formatRelativeTime(opening.postedAt)}</td>
-                  <td>{formatSalary(salaries[opening.id])}</td>
-                  <td>{sponsorCell(opening)}</td>
-                  <td>
-                    <div className="actions">
-                      <button className="btn primary" onClick={() => onApply(opening)}>Apply</button>
-                      <button className="btn secondary" onClick={() => onTrack(opening)}>Track</button>
-                    </div>
-                    <small>Opens this exact posting</small>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
+          {tableHead}
+          <tbody>{visible.map(renderRow)}</tbody>
         </table>
         {!loading && !error && visible.length === 0 && (
           <p className="notice" style={{ padding: 16 }}>No openings match these filters. Widen the posted window or clear the pay minimum.</p>
         )}
       </div>
+    </section>
+
+    <section className="card webjobs" style={{ marginBottom: 18 }}>
+      <div className="card-head" style={{ marginBottom: web ? 12 : 0 }}>
+        <div>
+          <h2>Other job sites</h2>
+          <p className="notice" style={{ margin: "4px 0 0" }}>
+            Searches Google Jobs, which gathers listings from many job sites. Up to 10 results per search; the employer is matched to H-1B records by exact legal name only.
+          </p>
+        </div>
+        <button className="btn secondary" type="button" disabled={!roleQuery.trim() || web?.busy} onClick={() => void searchWeb()}>
+          {web?.busy ? "Searching…" : roleQuery.trim() ? `Search other sites for “${roleQuery.trim()}”` : "Type a role above first"}
+        </button>
+      </div>
+      {web && !web.busy && web.note && <p className="notice" style={{ margin: 0 }}>{web.note}</p>}
+      {web && web.rows.length > 0 && (
+        <div className="table-wrap table-scroll">
+          <table>
+            {tableHead}
+            <tbody>{web.rows.map(renderRow)}</tbody>
+          </table>
+        </div>
+      )}
     </section>
     </>
   );
