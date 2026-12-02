@@ -1,72 +1,197 @@
 "use client";
 
-import { useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useCompassStore } from "@/components/compass-store";
-import { Status } from "@/components/ui";
-import { evaluatePath } from "@/lib/compass-engine";
+import type { AgentResult } from "@/lib/agent";
+import { CAREER_PATHS, addDays, fmtDay, parseDay } from "@/lib/paths-catalog";
+
+type Turn = { question: string; result?: AgentResult; error?: string };
 
 export default function PathsPage() {
   const { data } = useCompassStore();
-  const [selectedId, setSelectedId] = useState(data.paths[0]?.id ?? "");
-  const selected = data.paths.find((path) => path.id === selectedId) ?? data.paths[0];
-  const result = evaluatePath(selected, data.profile);
-  const bestFeasible = data.paths
-    .map((path) => ({ path, result: evaluatePath(path, data.profile) }))
-    .filter((item) => item.result.feasible)
-    .sort((a, b) => b.path.runwayMonths - a.path.runwayMonths)[0];
+  const profile = data.profile;
+  const [pathId, setPathId] = useState(CAREER_PATHS[0].id);
+  const [ticks, setTicks] = useState<Record<string, boolean[]>>({});
+  const [chats, setChats] = useState<Record<string, Turn[]>>({});
+  const [question, setQuestion] = useState("");
+  const [busy, setBusy] = useState(false);
+  // "Today" is read once in the browser, after loading, so the server and the browser never disagree about the date.
+  const [today, setToday] = useState<Date | null>(null);
+  useEffect(() => {
+    queueMicrotask(() => setToday(new Date()));
+  }, []);
+
+  const path = CAREER_PATHS.find((item) => item.id === pathId) ?? CAREER_PATHS[0];
+  const marked = ticks[path.id] ?? [];
+  const markedCount = path.check.items.filter((_, index) => marked[index]).length;
+  const turns = chats[path.id] ?? [];
+  const stem = profile.visaStatus === "F-1 STEM OPT";
+
+  /** The student's own dates, in order, placed along one line. */
+  const timeline = useMemo(() => {
+    if (!today) return null;
+    const limit = stem ? 150 : 90;
+    const year = today.getMonth() >= 3 ? today.getFullYear() + 1 : today.getFullYear();
+    const points = [
+      { label: "Graduate", note: "Program end date", date: parseDay(profile.programEndDate), tone: "" },
+      { label: "OPT starts", note: "EAD start date", date: parseDay(profile.eadStartDate), tone: "" },
+      { label: `${limit} unemployed days`, note: "would run out if you had no job from the start", date: addDays(profile.eadStartDate, limit - profile.unemploymentDaysUsed), tone: "warn" },
+      { label: "H-1B registration", note: "typically early March; an employer registers", date: new Date(year, 2, 1), tone: "" },
+      { label: "OPT ends", note: "EAD end date", date: parseDay(profile.eadEndDate), tone: "" },
+      { label: "Grace period ends", note: "60 days after OPT ends", date: addDays(profile.eadEndDate, 60), tone: "warn" },
+    ].filter((point) => !Number.isNaN(point.date.getTime())).sort((a, b) => a.date.getTime() - b.date.getTime());
+    const all = [...points.map((point) => point.date.getTime()), today.getTime()];
+    const start = Math.min(...all), span = Math.max(1, Math.max(...all) - start);
+    const at = (d: Date) => Math.max(0, Math.min(100, ((d.getTime() - start) / span) * 100));
+    return { points: points.map((point, index) => ({ ...point, n: index + 1, pct: at(point.date) })), todayPct: at(today) };
+  }, [profile, stem, today]);
+
+  function toggle(index: number) {
+    const next = [...(ticks[path.id] ?? [])];
+    next[index] = !next[index];
+    setTicks({ ...ticks, [path.id]: next });
+  }
+
+  async function ask(text: string) {
+    const q = text.trim();
+    if (!q || busy) return;
+    const id = path.id;
+    const before = chats[id] ?? [];
+    setBusy(true);
+    setQuestion("");
+    setChats((all) => ({ ...all, [id]: [...before, { question: q }] }));
+    const history = before.filter((turn) => turn.result).slice(-3).map((turn) => ({ question: turn.question, answer: turn.result!.answer }));
+    let turn: Turn = { question: q, error: "Network error. Try again." };
+    try {
+      const response = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: `About the path "${path.name}": ${q}`, profile, jobs: data.jobs, history }),
+      });
+      const payload = await response.json();
+      turn = response.ok ? { question: q, result: payload as AgentResult } : { question: q, error: payload.error ?? "Request failed" };
+    } catch {
+      // keeps the network-error turn
+    }
+    setChats((all) => ({ ...all, [id]: [...before, turn] }));
+    setBusy(false);
+  }
+
+  function renderAnswer(result: AgentResult) {
+    const order = new Map(result.citations.map((c, i) => [c.tag, i + 1]));
+    return result.answer.split(/(\*\*[^*]+\*\*|\[S\d+\])/g).map((part, i) => {
+      if (part.startsWith("**")) return <b key={i}>{part.slice(2, -2)}</b>;
+      const tag = /^\[(S\d+)\]$/.exec(part)?.[1];
+      if (tag) return order.has(tag) ? <sup className="cite" key={i}>{order.get(tag)}</sup> : null;
+      return part;
+    });
+  }
+
+  const check = path.check;
+  const standing =
+    check.kind === "count"
+      ? `You ticked ${markedCount} of ${check.items.length}. The official minimum is ${check.min}. Reaching the minimum does not mean approval: USCIS weighs all the evidence together.`
+      : `You ticked ${markedCount} of ${check.items.length}. Each of these is needed${markedCount === check.items.length ? "; ticking them all still is not a decision on your case." : "."}`;
 
   return (
-    <div className="content">
-      <div className="visa-head">
-        <div>
-          <div className="eyebrow">Path navigator</div>
-          <h1>{data.paths.length === 3 ? "Three paths." : "Your paths."} One deadline.</h1>
-        </div>
-        <span className="notice" style={{ fontSize: 15 }}>Checked against your EAD end, {data.profile.eadEndDate}</span>
-      </div>
+    <div className="content pathsx">
+      <div className="eyebrow">Path navigator</div>
+      <h1>Your options, on your dates.</h1>
+      <p className="lead">The routes open to an F-1 graduate, with the dates worked out from what you entered in Visa Clock. Pick a path to see what it needs, what can go wrong, and where you stand.</p>
 
-      <div className="grid grid-3" style={{ marginBottom: 20 }}>
-        {data.paths.map((path) => {
-          const evaluation = evaluatePath(path, data.profile);
-          const leads = bestFeasible?.path.id === path.id;
-          return (
-            <button
-              key={path.id}
-              className={`pathcol ${leads ? "leads" : ""} ${evaluation.feasible ? "" : "blocked"} ${selectedId === path.id ? "selected" : ""}`}
-              onClick={() => setSelectedId(path.id)}
-            >
-              <div className="pathcol-top">
-                {leads ? <span className="chip solid">Leads</span> : <span />}
-                <Status tone={evaluation.feasible ? "good" : "bad"}>{evaluation.feasible ? "Feasible" : "Blocked"}</Status>
-              </div>
-              <h2>{path.name}</h2>
-              <p>{path.description}</p>
-              <div className="pathcol-num"><b>{path.runwayMonths.toFixed(1)}</b><span> months of runway</span></div>
-              <ul>
-                {evaluation.checks.map((check) => (
-                  <li key={check.label} className={check.pass ? "" : "fail"}>
-                    <i>{check.pass ? "✓" : "✕"}</i>
-                    <span>{check.label}<small>{check.detail}</small></span>
-                  </li>
-                ))}
-              </ul>
-            </button>
-          );
-        })}
-      </div>
-
-      <section className="card dark whycard">
-        <div>
-          <div className="eyebrow" style={{ color: "#fff" }}>Why this result: {selected.name}</div>
-          <p className="brief" style={{ margin: "8px 0 0" }}>{result.recommendation}</p>
+      <section className="card px-timeline" aria-label="Your timeline">
+        <h2>Your timeline</h2>
+        <div className="px-line">
+          {timeline && <span className="px-today" style={{ left: `${timeline.todayPct}%` }}>Today</span>}
+          {timeline?.points.map((point) => (
+            <i key={point.label} className={`px-dot ${point.tone}`} style={{ left: `${point.pct}%` }}>{point.n}</i>
+          ))}
         </div>
-        <div className="source" style={{ border: 0, padding: 0 }}>Inputs used: EAD end {data.profile.eadEndDate}; path start {selected.startDate}; {selected.weeklyHours} weekly hours; E-Verify and employer-relationship toggles from the scenario.</div>
+        <ol className="px-legend">
+          {timeline?.points.map((point) => (
+            <li key={point.label} className={point.tone}>
+              <i>{point.n}</i>
+              <span><b>{point.label}</b>{fmtDay(point.date)}<small>{point.note}</small></span>
+            </li>
+          ))}
+        </ol>
       </section>
 
-      <div className="alert" style={{ marginTop: 18 }}>
-        <strong>Explainable by design</strong>
-        <span>The rule engine decides pass or fail. The generated paragraph only translates that result into plain language. This prevents a language model from inventing visa rules.</span>
+      <div className="filter-row px-paths" role="tablist" aria-label="Paths">
+        {CAREER_PATHS.map((item) => (
+          <button key={item.id} type="button" role="tab" aria-selected={item.id === path.id} className={`filter ${item.id === path.id ? "active" : ""}`} onClick={() => setPathId(item.id)}>
+            {item.name}<small>{item.tag}</small>
+          </button>
+        ))}
       </div>
+
+      <div className="px-detail">
+        <section className="card px-main">
+          <h2>{path.name}</h2>
+          <p className="px-sum">{path.summary}</p>
+          <div className="px-cols">
+            <div><h3>What you need</h3><ul className="px-list">{path.needs.map((item) => <li key={item}>{item}</li>)}</ul></div>
+            <div><h3>What can go wrong</h3><ul className="px-list risk">{path.risks.map((item) => <li key={item}>{item}</li>)}</ul></div>
+          </div>
+          <div className="px-facts">
+            {today && path.facts(profile, today).map((fact) => <div key={fact.label}><b>{fact.value}</b><span>{fact.label}</span></div>)}
+          </div>
+
+          <div className="px-check">
+            <h3>Check where I stand</h3>
+            <p className="notice">{check.intro} Your ticks stay on this screen and are not saved.</p>
+            {check.items.map((item, index) => (
+              <label key={item} className="px-tick">
+                <input type="checkbox" checked={Boolean(marked[index])} onChange={() => toggle(index)} />
+                <span>{item}</span>
+              </label>
+            ))}
+            <p className="px-standing" aria-live="polite">{standing}</p>
+            <p className="notice">This is your own self-check against the official criteria. It is not a decision on eligibility; take it to your DSO or an immigration attorney.</p>
+          </div>
+
+          <div className="px-src">
+            <h3>Official sources</h3>
+            {path.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>)}
+          </div>
+        </section>
+
+        <section className="card px-ask">
+          <h2>Ask about this path</h2>
+          <p className="notice">Answers come only from official sources and cite them. The assistant knows you are looking at “{path.name}”.</p>
+          <div className="px-chat">
+            {turns.map((turn, index) => (
+              <div key={`${turn.question}-${index}`} className="px-turn">
+                <div className="bubble-q">{turn.question}</div>
+                {!turn.result && !turn.error && <p className="askstatus thinking"><span>Searching official sources…</span></p>}
+                {turn.error && <div className="alert"><strong>Unavailable</strong><span>{turn.error}</span></div>}
+                {turn.result && (
+                  <article className="bubble-a">
+                    <p className="answer">{renderAnswer(turn.result)}</p>
+                    {turn.result.citations.length > 0 && (
+                      <div className="srclist">
+                        {turn.result.citations.map((c, k) => (
+                          <a key={c.tag} href={c.url} target="_blank" rel="noopener noreferrer"><sup className="cite">{k + 1}</sup><span>{c.title}</span></a>
+                        ))}
+                      </div>
+                    )}
+                    {!turn.result.grounded && <p className="notice">No official passage is cited in this reply. Treat it as unverified.</p>}
+                  </article>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="filter-row px-sug">
+            {path.asks.map((item) => <button key={item} type="button" className="filter" disabled={busy} onClick={() => void ask(item)}>{item}</button>)}
+          </div>
+          <form className="searchbar" onSubmit={(event: FormEvent) => { event.preventDefault(); void ask(question); }}>
+            <input aria-label={`Ask about ${path.name}`} placeholder={`Ask about ${path.name.toLowerCase()}…`} value={question} maxLength={500} onChange={(event) => setQuestion(event.target.value)} />
+            <button className="btn primary" type="submit" disabled={busy || !question.trim()}>{busy ? "Thinking…" : "Ask"}</button>
+          </form>
+        </section>
+      </div>
+
+      <p className="notice px-foot">FocusBoth explains options and rules. It does not recommend a path, predict an outcome or decide eligibility. Confirm anything about your own case with your DSO or an immigration attorney.</p>
     </div>
   );
 }
