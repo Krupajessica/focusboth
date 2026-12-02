@@ -27,6 +27,8 @@ type StoreValue = {
   addJob: (job: Job) => void;
   updateJob: (job: Job) => void;
   removeJob: (id: string) => void;
+  /** Replaces everything at once, used when a signed-in student's saved data arrives. */
+  replaceAll: (data: CompassData) => void;
   resetDemo: () => void;
 };
 
@@ -68,6 +70,7 @@ export function CompassStoreProvider({ children }: { children: React.ReactNode }
         })),
       removeJob: (id) =>
         setData((current) => ({ ...current, jobs: current.jobs.filter((job) => job.id !== id) })),
+      replaceAll: (next) => setData(normalizeData(next)),
       resetDemo: () => setData(structuredClone(demoData)),
     }),
     [data, hydrated],
