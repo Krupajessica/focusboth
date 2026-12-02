@@ -27,6 +27,8 @@ type StoreValue = {
   addJob: (job: Job) => void;
   updateJob: (job: Job) => void;
   removeJob: (id: string) => void;
+  /** Saves the ticks for one path's self-check. */
+  setPathCheck: (pathId: string, ticks: boolean[]) => void;
   /** Replaces everything at once, used when a signed-in student's saved data arrives. */
   replaceAll: (data: CompassData) => void;
   resetDemo: () => void;
@@ -70,6 +72,8 @@ export function CompassStoreProvider({ children }: { children: React.ReactNode }
         })),
       removeJob: (id) =>
         setData((current) => ({ ...current, jobs: current.jobs.filter((job) => job.id !== id) })),
+      setPathCheck: (pathId, ticks) =>
+        setData((current) => ({ ...current, pathChecks: { ...(current.pathChecks ?? {}), [pathId]: ticks } })),
       replaceAll: (next) => setData(normalizeData(next)),
       resetDemo: () => setData(structuredClone(demoData)),
     }),
