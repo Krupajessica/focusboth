@@ -45,7 +45,9 @@ export function userText(question: string, history: PastTurn[] = [], visaStatus?
     ? "Student's current stage: STEM OPT extension.\n\n"
     : visaStatus === "F-1 OPT"
       ? "Student's current stage: regular post-completion OPT (the first 12 months, not the STEM extension).\n\n"
-      : "";
+      : visaStatus === "Both"
+        ? "The student asked for the answer for both stages. Give regular post-completion OPT and the STEM OPT extension separately, each labelled.\n\n"
+        : "";
   const turns = history.filter((turn) => turn?.question && turn?.answer).slice(-3);
   if (turns.length === 0) return stage + question.slice(0, 600);
   const past = turns
@@ -138,7 +140,7 @@ export function validateCitations(text: string, hits: Map<string, Hit>): { text:
   return { text: clean.replace(/\s+([.,;])/g, "$1").trim(), citations: used };
 }
 
-type Finisher = { tools: ToolTrace[]; hits: Map<string, Hit>; policySearched: boolean; policyFound: boolean; model: string; citeRetried?: boolean };
+type Finisher = { tools: ToolTrace[]; hits: Map<string, Hit>; policySearched: boolean; policyFound: boolean; model: string; citeRetried?: boolean; stageRetried?: boolean };
 
 /** True once per question: official passages were found, yet the draft answer cites none of them. */
 function needsCitations(raw: string, st: Finisher) {
@@ -146,6 +148,32 @@ function needsCitations(raw: string, st: Finisher) {
   if (validateCitations(raw, st.hits).citations.length > 0) return false;
   st.citeRetried = true;
   return true;
+}
+
+/** Sent once when an answer for a regular-OPT student states a STEM-only requirement without naming the STEM extension. */
+const STAGE_REMINDER =
+  "The student is on regular post-completion OPT, not the STEM OPT extension. Your answer states a requirement that belongs only to the STEM OPT extension (a bona fide employer-employee relationship, E-Verify, or the Form I-983 training plan) as if it applied to regular OPT. Rewrite the answer for regular OPT. If you keep a STEM-only requirement, say in the same sentence that it applies to the STEM OPT extension. Keep the passage tags.";
+
+/**
+ * Sentences that state a STEM-only requirement without the word STEM, in an answer for a regular-OPT student.
+ * A check in code, because the model does not reliably follow the instruction alone.
+ */
+export function stageLeaks(answer: string, visaStatus?: string): string[] {
+  if (visaStatus !== "F-1 OPT") return [];
+  const plain = answer.replace(/[\u2010-\u2015]/g, "-").replace(/\*\*/g, "");
+  return plain
+    .split(/(?<=[.!?])\s+|\n+/)
+    .filter((sentence) => /(bona[\s-]?fide|e-?verify|i-?983|training plan)/i.test(sentence) && !/stem/i.test(sentence));
+}
+
+/** The one follow-up to send before accepting a draft: citations first, then the stage check. Null when the draft is fine. */
+function reviseNote(raw: string, st: Finisher, visaStatus?: string): string | null {
+  if (needsCitations(raw, st)) return CITE_REMINDER;
+  if (!st.stageRetried && !raw.startsWith("NO_SOURCE") && stageLeaks(raw, visaStatus).length > 0) {
+    st.stageRetried = true;
+    return STAGE_REMINDER;
+  }
+  return null;
 }
 
 /** Turns the model's final text into the answer: NO_SOURCE fallback, then the citation guard. */
@@ -193,8 +221,9 @@ export async function askAgent(question: string, ctx: AgentContext, opts: { apiK
     const calls = parts.filter((p) => p.functionCall);
     if (!calls.length) {
       const raw = parts.map((p) => p.text ?? "").join("").trim();
-      if (needsCitations(raw, st)) {
-        contents.push({ role: "model", parts: [{ text: raw }] }, { role: "user", parts: [{ text: CITE_REMINDER }] });
+      const note = reviseNote(raw, st, ctx.profile?.visaStatus);
+      if (note) {
+        contents.push({ role: "model", parts: [{ text: raw }] }, { role: "user", parts: [{ text: note }] });
         continue;
       }
       return finish(raw, st);
@@ -249,8 +278,9 @@ export async function askAgentOpenAI(question: string, ctx: AgentContext,
     const calls = msg?.tool_calls ?? [];
     if (!calls.length) {
       const raw = (msg?.content ?? "").trim();
-      if (needsCitations(raw, st)) {
-        messages.push({ role: "assistant", content: raw }, { role: "user", content: CITE_REMINDER });
+      const note = reviseNote(raw, st, ctx.profile?.visaStatus);
+      if (note) {
+        messages.push({ role: "assistant", content: raw }, { role: "user", content: note });
         continue;
       }
       return finish(raw, st);
