@@ -41,6 +41,14 @@ const SYN: Record<string, string[]> = {
   spouse: ["spouse", "f-2", "dependents"], wife: ["spouse", "f-2"], husband: ["spouse", "f-2"], kids: ["children", "f-2"],
   fee: ["fee", "fees"], cost: ["fee"], address: ["address", "residential", "mailing"], move: ["address", "change"], moved: ["address", "change"],
   stay: ["period", "admission", "admitted"], long: ["period", "duration"], often: ["every", "months"], earliest: ["before", "prior", "expiration"],
+  o1: ["o-1", "o-1a", "extraordinary", "ability"], "o-1": ["o-1a", "extraordinary", "ability"], extraordinary: ["o-1a", "o-1"],
+  truck: ["business", "start", "own"], restaurant: ["business", "start", "own"], shop: ["business", "start", "own"], store: ["business", "start", "own"],
+  app: ["business", "start-up"], funding: ["investment", "investor", "funding"], raise: ["investment", "investor", "funding"],
+  investors: ["investment", "investor", "qualified"], invest: ["investment", "investor"], vc: ["investment", "investor", "funding"],
+  entrepreneur: ["entrepreneur", "start-up", "business", "parole"], greencard: ["lawful", "permanent", "resident", "immigrant"],
+  green: ["lawful", "permanent", "resident", "immigrant"], niw: ["national", "interest", "waiver", "eb-2"], eb1: ["eb-1a", "extraordinary"],
+  permanently: ["lawful", "permanent", "resident"], forever: ["lawful", "permanent", "resident"], options: ["pathways", "eligible"],
+  stamp: ["visa", "revalidation", "renew"], sponsoring: ["self-petition", "petition", "own"], without: ["self-petition"],
   deadline: ["within", "days", "before"], remote: ["site", "location"], agency: ["staffing", "temp", "agencies"], consulting: ["consulting", "staffing"], contractor: ["bona", "fide", "employer-employee"],
 };
 
@@ -84,7 +92,9 @@ export const MIN_SCORE = 8;
 const DOMAIN = new Set(
   ("opt stem cpt f-1 f1 f-2 h-1b h1b h-4 visa ead dso sevis sevp uscis i-20 i20 i-765 i-983 i-94 i-129 e-verify cap-gap cap unemployment unemployed " +
     "employer employment authorization status student nonimmigrant petition practical training reenter re-entry travel grace reinstatement " +
-    "sponsor sponsorship lottery registration extension laid fired work job internship degree school campus spouse dependents passport").split(" ").map((w) => stem(w)),
+    "sponsor sponsorship lottery registration extension laid fired work job internship degree school campus spouse dependents passport " +
+    "o-1 o1 o-1a entrepreneur startup start-up business founder company funding investor investors parole green eb-1 eb-1a eb-2 niw volunteer unpaid freelance " +
+    "self-employed immigrant b-1 stay truck restaurant").split(" ").map((w) => stem(w)),
 );
 const MAX_PER_PAGE = 2;
 const page = (h: Passage) => (h.url.includes("ecfr.gov") ? h.title.replace(/(\([^)]+\)){1}$/, "") : h.url);
@@ -105,7 +115,7 @@ function score(query: string): Hit[] {
   });
 }
 
-export function searchPolicy(query: string, k = 5): Hit[] {
+export function searchPolicy(query: string, k = 6): Hit[] {
   if (!tokenize(query).some((t) => DOMAIN.has(t))) return [];
   const ranked = score(query).filter((h) => h.score >= MIN_SCORE).sort((a, b) => b.score - a.score);
   // No single page may fill the whole answer: at most MAX_PER_PAGE passages from one page or one regulation paragraph.
