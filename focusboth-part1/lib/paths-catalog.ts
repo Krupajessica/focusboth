@@ -12,6 +12,10 @@ export type PathCheck = {
   min?: number;
   intro: string;
   items: string[];
+  /** A few words for each item, used on the path buttons and when telling the assistant what is missing. */
+  short: string[];
+  /** What would show each item is true. USCIS examples where the official page gives them, otherwise ordinary documents. */
+  proof: string[];
 };
 export type CareerPath = {
   id: string;
@@ -84,6 +88,8 @@ export const CAREER_PATHS: CareerPath[] = [
       kind: "all",
       intro: "Tick what is true for the job or work you have in mind.",
       items: ["My EAD card is approved and its start date has arrived", "The work relates directly to my major", "It is at least 20 hours a week", "I have reported, or will report within 10 days, the employer to my DSO"],
+      short: ["EAD approved and started", "work related to major", "20+ hours a week", "employer reported to DSO"],
+      proof: ["Your EAD card, with a start date that has passed", "A short note linking your duties to your degree; your DSO may ask for it", "An offer letter, contract or schedule showing the weekly hours", "The employer entered in the SEVP Portal or confirmed by your DSO"],
     },
     asks: ["What counts as unemployment on OPT?", "Can I volunteer or take an unpaid internship?", "Can I travel before I find a job?"],
   },
@@ -114,6 +120,8 @@ export const CAREER_PATHS: CareerPath[] = [
       kind: "all",
       intro: "Each of these is required for the extension.",
       items: ["My degree is on the DHS STEM Designated Degree Program List", "I am in a valid period of post-completion OPT", "My employer is enrolled in E-Verify", "The job is paid and at least 20 hours a week", "My employer will sign a Form I-983 training plan"],
+      short: ["degree on the STEM list", "valid post-completion OPT", "E-Verify employer", "paid, 20+ hours", "signed Form I-983"],
+      proof: ["Your degree's CIP code on the DHS STEM Designated Degree Program List; your DSO can confirm it", "An unexpired post-completion OPT EAD", "The employer's E-Verify company identification number", "An offer letter showing pay and weekly hours", "Form I-983 completed with the employer and signed by both"],
     },
     asks: ["How many STEM extensions can I get in my lifetime?", "What must my employer do for STEM OPT?", "Can a staffing agency employ me on STEM OPT?"],
   },
@@ -146,6 +154,8 @@ export const CAREER_PATHS: CareerPath[] = [
       kind: "all",
       intro: "These are the parts of an H-1B case a student can check for themselves.",
       items: ["An employer has agreed to register me", "The job normally requires a bachelor's degree or higher", "My degree is related to the job", "My OPT or STEM OPT will still be valid when the petition is filed (for cap-gap)"],
+      short: ["employer agreed to register", "job needs a bachelor's degree", "degree related to the job", "OPT valid at filing"],
+      proof: ["Written confirmation from the employer or its attorney that it will register you in March", "The job description and its stated minimum education", "Your transcript or degree next to the job duties", "Your EAD end date falls after the petition will be filed"],
     },
     asks: ["How does the weighted H-1B selection work?", "What is cap-gap and when does it end?", "Who has to pay the $100,000 H-1B payment?"],
   },
@@ -173,6 +183,8 @@ export const CAREER_PATHS: CareerPath[] = [
       kind: "all",
       intro: "Check these against the employer you have in mind.",
       items: ["The employer is a university, an affiliated nonprofit, a nonprofit research organization or a government research organization", "The job normally requires a bachelor's degree or higher", "My degree is related to the job"],
+      short: ["cap-exempt employer", "job needs a bachelor's degree", "degree related to the job"],
+      proof: ["The employer's own statement that it files cap-exempt H-1B petitions; ask its HR or international office", "The job description and its stated minimum education", "Your transcript or degree next to the job duties"],
     },
     asks: ["Which employers are exempt from the H-1B cap?", "Can I move from a cap-exempt job to a company later?", "How long can I stay on H-1B?"],
   },
@@ -201,6 +213,8 @@ export const CAREER_PATHS: CareerPath[] = [
       kind: "all",
       intro: "For working in your own business on post-completion OPT.",
       items: ["The business relates directly to my major", "I will work in it at least 20 hours a week", "I can document the work (registration, contracts, hours)", "I will report the business as my employer to my DSO within 10 days"],
+      short: ["business related to major", "20+ hours a week", "documented work", "reported to DSO"],
+      proof: ["A written description of the business and how your role uses your degree", "A log or schedule of the hours you work", "Business registration, contracts, invoices or a work log", "The business reported as your employer in the SEVP Portal or to your DSO"],
     },
     asks: ["Can I own a startup on STEM OPT?", "Can I build an app and raise funding on OPT?", "Can my own company sponsor my H-1B?"],
   },
@@ -230,6 +244,8 @@ export const CAREER_PATHS: CareerPath[] = [
       kind: "all",
       intro: "The threshold conditions USCIS lists for a first application.",
       items: ["I own at least 10% of the startup", "I have a central and active role in running it", "It is a U.S. company formed in the last 5 years", "It received the qualifying investment or grant amount in the last 18 months", "The investors are qualified U.S. investors (not me or my relatives)"],
+      short: ["10% ownership", "central, active role", "U.S. company under 5 years old", "qualifying investment or grant", "qualified U.S. investors"],
+      proof: ["A capitalization table or stock records showing your share", "Your title and duties, for example in company documents", "Formation documents with the date and state", "Investment agreements or grant award letters from the last 18 months", "Evidence about the investors themselves; USCIS defines who counts as qualified"],
     },
     asks: ["What counts as a qualified investor?", "Can I apply for the entrepreneur rule while on F-1?", "How long can I stay under the International Entrepreneur Rule?"],
   },
@@ -267,6 +283,8 @@ export const CAREER_PATHS: CareerPath[] = [
         "Employment in a critical or essential capacity for organizations with a distinguished reputation",
         "A high salary or other pay for my services, shown by contracts or other reliable evidence",
       ],
+      short: ["recognized prizes or awards", "selective memberships", "published material about me", "judging others' work", "original contributions", "scholarly articles", "critical role at a distinguished organization", "high salary"],
+      proof: ["USCIS examples: awards from well-known national institutions or professional associations, certain doctoral dissertation awards, certain awards for presentations at recognized conferences", "USCIS examples: membership in certain professional associations, or fellowships with certain organizations, where experts judge admission", "Articles about you and your work in professional or major trade publications or major media, with title, date and author", "Proof that you reviewed or judged others' work, on a panel or alone", "Evidence that your work has been of major significance in the field", "Your articles in professional journals or other major media", "Letters or records showing your role was critical or essential, and that the organization has a distinguished reputation", "Contracts or other reliable evidence of pay that is high for the field"],
     },
     asks: ["What is the O-1 visa and who qualifies?", "Can my own company file an O-1 for me?", "What evidence counts for the O-1 criteria?"],
   },
@@ -306,6 +324,8 @@ export const CAREER_PATHS: CareerPath[] = [
         "A high salary or other pay compared with others in my field",
         "Commercial success in the performing arts",
       ],
+      short: ["recognized prizes or awards", "selective memberships", "published material about me", "judging others' work", "original contributions", "scholarly articles", "work exhibited", "leading or critical role", "high salary", "commercial success in performing arts"],
+      proof: ["Award certificates and evidence of the award's national or international standing", "Membership records and the association's admission requirements", "Articles about you in professional or major trade publications or major media", "Proof that you judged the work of others", "Evidence that your contributions are of major significance", "Your articles in professional journals or other major media", "Records of exhibitions or showcases of your work", "Evidence of your role and of the organization's distinguished reputation", "Evidence that your pay is high compared with others in the field", "Sales or box-office records"],
     },
     asks: ["Can I get a green card through a National Interest Waiver?", "What is EB-1A and who can self-petition?", "Can I travel with a green card application pending?"],
   },
@@ -334,6 +354,8 @@ export const CAREER_PATHS: CareerPath[] = [
       kind: "all",
       intro: "For a new 12 months of OPT after another degree.",
       items: ["The new program is at a higher degree level than my current one", "The school is SEVP-certified", "I will complete the transfer before my grace period ends", "I will not use 12 months or more of full-time CPT"],
+      short: ["higher degree level", "SEVP-certified school", "transfer before grace period ends", "under 12 months full-time CPT"],
+      proof: ["An admission letter showing the degree level", "The school's listing on the SEVP-certified school list", "A transfer release date in SEVIS before your grace period ends; arrange it with both schools' DSOs", "Your CPT authorizations on your Form I-20"],
     },
     asks: ["What happens to my OPT if I start a new master's program?", "Does CPT affect my OPT?", "Can I get a second STEM extension after another degree?"],
   },
@@ -362,6 +384,8 @@ export const CAREER_PATHS: CareerPath[] = [
       kind: "all",
       intro: "Before you switch.",
       items: ["The new job relates to my degree and is at least 20 hours a week", "I know my last day and my start date, and the gap fits my unemployment days", "I will report the change to my DSO within 10 days", "On STEM OPT: the new employer is on E-Verify and will sign a new Form I-983"],
+      short: ["new job related, 20+ hours", "gap fits unemployment days", "report within 10 days", "E-Verify and new I-983 (STEM OPT)"],
+      proof: ["The new offer letter and job description", "Your last day, your start date and your unemployment days left", "The change entered in the SEVP Portal or sent to your DSO", "The new employer's E-Verify number and a signed Form I-983"],
     },
     asks: ["What do I do when I change employers on STEM OPT?", "I got laid off. How many days do I have?", "Can I change employers on H-1B?"],
   },
@@ -389,6 +413,8 @@ export const CAREER_PATHS: CareerPath[] = [
       kind: "all",
       intro: "A plan for the 60 days.",
       items: ["I know the date my grace period ends", "I have chosen one: depart, transfer, new degree level, or change of status", "I will not work after my EAD end date", "I will not leave and expect to re-enter on F-1 during it"],
+      short: ["know grace period end date", "chosen what to do", "no work after EAD ends", "no re-entry on F-1"],
+      proof: ["Your EAD end date plus 60 days", "A decision you can act on before that date: travel booked, transfer started, or a filing prepared", "Your last working day is on or before the EAD end date", "No trip planned that relies on returning in F-1 status"],
     },
     asks: ["How long is the grace period after OPT ends?", "Can I travel and come back during the grace period?", "Can I apply for STEM OPT during the grace period?"],
   },
