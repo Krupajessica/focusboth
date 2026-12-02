@@ -98,7 +98,7 @@ export function runTool(name: string, args: Record<string, unknown>, ctx: AgentC
     const result = {
       visaStatus: p.visaStatus, eadEndDate: p.eadEndDate, daysUntilEadEnd: daysUntil(p.eadEndDate),
       unemploymentCap: a.cap, unemploymentDaysUsed: p.unemploymentDaysUsed, unemploymentDaysRemaining: a.remaining,
-      nextReportingDate: p.nextReportingDate, daysUntilReporting: daysUntil(p.nextReportingDate),
+      nextReportingDate: p.nextReportingDate || "not set (optional)", daysUntilReporting: p.nextReportingDate ? daysUntil(p.nextReportingDate) : null,
       trackedJobs: ctx.jobs.slice(0, 12).map((j) => ({ company: j.company, role: j.role, status: j.status, failures: jobFailures(j, p) })),
       note: "Computed by the FocusBoth rules engine from dates the student entered. Not a legal determination.",
     };
