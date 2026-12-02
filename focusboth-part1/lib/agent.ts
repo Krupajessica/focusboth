@@ -28,7 +28,9 @@ You MUST follow these rules:
 5. Never predict whether a visa, petition, or H-1B lottery will be approved, never give legal advice, and never say a person is or is not "in status". Say that the DSO or an immigration attorney must confirm.
 6. If the question is unrelated to work authorization, ways to stay and work in the United States, starting a business as a student, job search, sponsorship, or the FocusBoth app (for example cooking, sports, investing, medical or mental-health treatment), politely say you can only help with OPT, STEM OPT and job-search questions. For anything about crisis or self-harm, give the U.S. 988 Suicide & Crisis Lifeline.
 7. Be concise: at most 150 words, plain language, end visa answers with "Confirm with your DSO."
-8. The message may begin with earlier turns of this conversation. Use them only to work out what a follow-up such as "this case" or "what can I do" refers to. Then handle the new question under rules 1-7: search again and cite the passages; never treat an earlier answer as a source.`;
+8. The message may begin with earlier turns of this conversation. Use them only to work out what a follow-up such as "this case" or "what can I do" refers to. Then handle the new question under rules 1-7: search again and cite the passages; never treat an earlier answer as a source.
+9. Regular post-completion OPT (the first 12 months) and the STEM OPT extension have different rules. The message may state the student's current stage: answer for that stage first. Requirements that belong only to the STEM OPT extension (E-Verify employer, Form I-983 training plan, a bona fide employer-employee relationship, no volunteering, 150 unemployment days, 6-month validation reports) must never be stated as rules for regular OPT, and the 90-day limit must never be stated for the STEM extension. If you mention a rule for the other stage, name that stage in the same sentence. If no stage is given and the answer differs by stage, give both, each labelled.
+10. When the answer depends on a condition (for example, the work must relate directly to the degree), state the condition first. Do not open with a bare "Yes" or "No" unless the passages support it without conditions.`;
 
 /** Sent once when a policy answer comes back without a single valid citation. */
 const CITE_REMINDER =
@@ -37,13 +39,19 @@ const CITE_REMINDER =
 export type PastTurn = { question: string; answer: string };
 
 /** The user message: the new question, preceded by up to three earlier turns so follow-ups make sense. */
-export function userText(question: string, history: PastTurn[] = []) {
+export function userText(question: string, history: PastTurn[] = [], visaStatus?: string) {
+  // The stage goes first so the model answers for the right set of rules (see rule 9).
+  const stage = visaStatus === "F-1 STEM OPT"
+    ? "Student's current stage: STEM OPT extension.\n\n"
+    : visaStatus === "F-1 OPT"
+      ? "Student's current stage: regular post-completion OPT (the first 12 months, not the STEM extension).\n\n"
+      : "";
   const turns = history.filter((turn) => turn?.question && turn?.answer).slice(-3);
-  if (turns.length === 0) return question.slice(0, 600);
+  if (turns.length === 0) return stage + question.slice(0, 600);
   const past = turns
     .map((turn) => `Student: ${turn.question.slice(0, 200)}\nAssistant: ${turn.answer.replace(/\s+/g, " ").slice(0, 400)}`)
     .join("\n");
-  return `Earlier in this conversation (context only):\n${past}\n\nNew question: ${question.slice(0, 600)}`;
+  return `${stage}Earlier in this conversation (context only):\n${past}\n\nNew question: ${question.slice(0, 600)}`;
 }
 
 const TOOLS = [{
@@ -168,7 +176,7 @@ export async function askAgent(question: string, ctx: AgentContext, opts: { apiK
   // retrieval plus short synthesis, so thinking is switched off where the model allows it.
   const thinking = /^gemini-2\.5-flash/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {};
   const f = opts.fetchImpl ?? fetch;
-  const contents: Content[] = [{ role: "user", parts: [{ text: userText(question, opts.history) }] }];
+  const contents: Content[] = [{ role: "user", parts: [{ text: userText(question, opts.history, ctx.profile?.visaStatus) }] }];
   const st: Finisher = { tools: [], hits: new Map<string, Hit>(), policySearched: false, policyFound: false, model };
 
   for (let step = 0; step < 5; step++) {
@@ -224,7 +232,7 @@ export async function askAgentOpenAI(question: string, ctx: AgentContext,
   opts: { apiKey: string; model: string; baseUrl: string; label?: string; fetchImpl?: typeof fetch; timeoutMs?: number; history?: PastTurn[] }): Promise<AgentResult> {
   const f = opts.fetchImpl ?? fetch;
   const model = opts.model;
-  const messages: ChatMsg[] = [{ role: "system", content: SYSTEM }, { role: "user", content: userText(question, opts.history) }];
+  const messages: ChatMsg[] = [{ role: "system", content: SYSTEM }, { role: "user", content: userText(question, opts.history, ctx.profile?.visaStatus) }];
   const st: Finisher = { tools: [], hits: new Map<string, Hit>(), policySearched: false, policyFound: false, model };
   const label = opts.label ?? "LLM";
 
