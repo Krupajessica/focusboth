@@ -110,6 +110,8 @@ export function runTool(name: string, args: Record<string, unknown>, ctx: AgentC
 /** Removes citation tags the model was never given, and returns the valid citations in order. */
 export function validateCitations(text: string, hits: Map<string, Hit>): { text: string; citations: Citation[] } {
   const used: Citation[] = [];
+  // gpt-oss sometimes wraps the tag in invisible zero-width characters ("[\u200bS3\u200b]"), which hid real citations.
+  text = text.replace(/[\u200B-\u200D\u2060\uFEFF]/g, "");
   // Some models (gpt-oss) cite with lenticular brackets, e.g. 【S1】 or 【S1†L3-L5】: normalize to [S1].
   text = text.replace(/【([^】]*)】/g, (_m, inner: string) => {
     const tags = inner.match(/S\d+/g);
