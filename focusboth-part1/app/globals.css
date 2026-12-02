@@ -166,7 +166,13 @@ h3 { margin: 0; font-size: 16px; font-weight: 700; }
 .btn.danger { color: var(--red); background: var(--red-soft); }
 .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
 .field { display: grid; gap: 7px; }
-.field label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.field label { position: relative; font-size: 13px; font-weight: 600; color: var(--muted); }
+.hint { display: inline-flex; margin-left: 4px; vertical-align: middle; }
+.hint-btn { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid rgba(255,255,255,.4); background: rgba(255,255,255,.08); color: var(--ink); font: italic 600 12px/1 Georgia, serif; cursor: help; }
+.hint-btn:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.hint-note { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 40; width: min(340px, 78vw); padding: 12px 14px; border-radius: 12px; background: rgba(14,10,30,.97); border: 1px solid rgba(255,255,255,.22); box-shadow: 0 18px 50px -18px rgba(0,0,0,.8); color: var(--ink); font-size: 13px; font-weight: 400; line-height: 1.5; text-align: left; opacity: 0; visibility: hidden; transform: translateY(4px); transition: opacity .15s ease, transform .15s ease, visibility .15s; pointer-events: none; }
+.hint:hover .hint-note, .hint:focus-within .hint-note { opacity: 1; visibility: visible; transform: none; }
+@media (prefers-reduced-motion: reduce) { .hint-note { transition: none; } }
 .input { width: 100%; border: 1px solid rgba(255,255,255,.2); border-radius: 14px; background: rgba(8,5,22,.45); padding: 12px 14px; color: var(--ink); outline: 0; transition: border-color .15s ease, box-shadow .15s ease; }
 .input::placeholder { color: #a9a2cc; }
 .input:focus { border-color: var(--lime); box-shadow: 0 0 0 4px var(--green-soft); }
