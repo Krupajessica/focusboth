@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askAgent, askAgentOpenAI, NO_SOURCE_ANSWER, userText } from "../lib/agent";
+import { askAgent, askAgentOpenAI, NO_SOURCE_ANSWER, stageLeaks, userText } from "../lib/agent";
 import { demoData } from "../lib/demo-data";
 
 const ctx = { profile: demoData.profile, jobs: demoData.jobs };
@@ -86,5 +86,19 @@ describe("citation retry", () => {
     const r = await askAgent("unemployment?", ctx, { apiKey: "test", fetchImpl });
     expect(call).toBe(3);
     expect(r.grounded).toBe(true);
+  });
+});
+
+describe("stage check for regular OPT answers", () => {
+  it("flags a STEM-only requirement stated without naming STEM", () => {
+    const leak = "Yes. You may start your own business [S2]. You must still be a bona\u2011fide employee and cannot sign the Form I-983 yourself [S1].";
+    expect(stageLeaks(leak, "F-1 OPT")).toHaveLength(1);
+  });
+  it("accepts the same requirement when the sentence names the STEM extension", () => {
+    const ok = "You may start your own business [S2]. On the STEM OPT extension you would need a bona fide employer-employee relationship [S1].";
+    expect(stageLeaks(ok, "F-1 OPT")).toEqual([]);
+  });
+  it("does not run for STEM OPT students", () => {
+    expect(stageLeaks("Your employer must use E-Verify [S1].", "F-1 STEM OPT")).toEqual([]);
   });
 });
