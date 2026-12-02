@@ -54,7 +54,8 @@ export default function PathsPage() {
     setPathCheck(path.id, next);
   }
 
-  async function ask(text: string) {
+  /** `detail` is an extra instruction for the assistant that is sent but not shown in the chat. */
+  async function ask(text: string, detail = "") {
     const q = text.trim();
     if (!q || busy) return;
     const id = path.id;
@@ -68,7 +69,7 @@ export default function PathsPage() {
       const response = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: `About the path "${path.name}". ${selfCheckNote} Question: ${q.slice(0, 200)}`, profile: profileFor(profile, stage), jobs: data.jobs, history }),
+        body: JSON.stringify({ question: `About the path "${path.name}". ${selfCheckNote} Question: ${q.slice(0, 200)}${detail}`, profile: profileFor(profile, stage), jobs: data.jobs, history }),
       });
       const payload = await response.json();
       turn = response.ok ? { question: q, basis: stageLine(profile, stage), result: payload as AgentResult } : { question: q, error: payload.error ?? "Request failed" };
@@ -201,7 +202,7 @@ export default function PathsPage() {
             ))}
           </div>
           <div className="filter-row px-sug">
-            {markedCount > 0 && missing.length > 0 && <button type="button" className="filter" disabled={busy} onClick={() => void ask("What would it take to meet the items I have not ticked?")}>What would it take to meet the ones I am missing?</button>}
+            {markedCount > 0 && missing.length > 0 && <button type="button" className="filter" disabled={busy} onClick={() => void ask("What would it take to meet the items I have not ticked?", " Start with how many more are needed, then say for each unticked item what evidence would meet it.")}>What would it take to meet the ones I am missing?</button>}
             {path.asks.map((item) => <button key={item} type="button" className="filter" disabled={busy} onClick={() => void ask(item)}>{item}</button>)}
           </div>
           <StagePicker profile={profile} value={stage} onChange={setStage} />
