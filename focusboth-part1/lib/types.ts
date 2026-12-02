@@ -88,6 +88,8 @@ export type CompassData = {
   profile: VisaProfile;
   jobs: Job[];
   paths: PathScenario[];
+  /** The student's own ticks on each path's self-check, by path id. Their answers, not a determination. */
+  pathChecks?: Record<string, boolean[]>;
 };
 
 export type PathEvaluation = {
