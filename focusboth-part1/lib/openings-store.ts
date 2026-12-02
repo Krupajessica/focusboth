@@ -187,6 +187,8 @@ export async function loadOpenings(): Promise<OpeningsSnapshot> {
 
 export type OpeningQuery = {
   q: string; location: string; company: string; workType: string; usOnly: boolean; hours: number; minPay: number;
+  /** Posted at least this many hours ago, so the posted filter can be a band such as "3 to 4 hours ago". */
+  minHours?: number;
   /** "yes" = employers with H-1B filings on record, "no" = employers with none found, anything else = both. */
   sponsor?: string;
   /** Experience level and job function labels from lib/job-tags; empty = any. */
@@ -218,10 +220,12 @@ export function searchOpenings(data: OpeningsSnapshot, query: OpeningQuery) {
   const matches = matcher(query.q);
   const place = query.location.trim().toLowerCase();
   const cutoff = query.hours ? Date.now() - query.hours * 3_600_000 : 0;
+  const newest = query.minHours ? Date.now() - query.minHours * 3_600_000 : 0;
   const found = data.openings.filter((opening) =>
     (query.workType === "All" || opening.workType === query.workType) &&
     (!query.usOnly || isUnitedStates(opening.location)) &&
     (!cutoff || new Date(opening.postedAt).getTime() >= cutoff) &&
+    (!newest || new Date(opening.postedAt).getTime() < newest) &&
     (!query.company || opening.company === query.company) &&
     (!query.level || opening.level === query.level) &&
     (!query.jobFunction || opening.jobFunction === query.jobFunction) &&
