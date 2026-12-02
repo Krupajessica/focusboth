@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useCompassStore } from "@/components/compass-store";
+import { StagePicker, profileFor, stageLine, type StageChoice } from "@/components/stage-picker";
 import { Status } from "@/components/ui";
 import type { AgentResult } from "@/lib/agent";
 
@@ -20,13 +21,14 @@ const TOOL_LABELS: Record<string, string> = {
   classify_job_title: "Matched the job title to an occupation",
 };
 
-type Turn = { question: string; result?: AgentResult; error?: string };
+type Turn = { question: string; result?: AgentResult; error?: string; basis?: string };
 
 export default function AskPage() {
   const { data } = useCompassStore();
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<StageChoice>("saved");
   const endRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
@@ -48,10 +50,10 @@ export default function AskPage() {
       const res = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text, profile: data.profile, jobs: data.jobs, history }),
+        body: JSON.stringify({ question: text, profile: profileFor(data.profile, stage), jobs: data.jobs, history }),
       });
       const payload = await res.json();
-      setTurns((t) => [...t.slice(0, -1), { question: text, ...(res.ok ? { result: payload as AgentResult } : { error: payload.error ?? "Request failed" }) }]);
+      setTurns((t) => [...t.slice(0, -1), { question: text, basis: stageLine(data.profile, stage), ...(res.ok ? { result: payload as AgentResult } : { error: payload.error ?? "Request failed" }) }]);
     } catch {
       setTurns((t) => [...t.slice(0, -1), { question: text, error: "Network error. Try again." }]);
     } finally {
@@ -110,7 +112,7 @@ export default function AskPage() {
                       : t.result.tools.length > 0
                         ? "The official rules were searched, but this reply quotes no passage. Treat it as unverified."
                         : "No sources were used for this reply."}{" "}
-                  Model: {t.result.model}
+                  {t.basis} Model: {t.result.model}
                 </span>
               </div>
             </article>
@@ -123,6 +125,7 @@ export default function AskPage() {
           <button key={q} type="button" className="filter" disabled={busy} onClick={() => void ask(q)}>{q}</button>
         ))}
       </div>
+      <StagePicker profile={data.profile} value={stage} onChange={setStage} />
       <form className="searchbar" onSubmit={(e: FormEvent) => { e.preventDefault(); void ask(question); }}>
         <input placeholder="Ask about OPT, STEM OPT, an employer, or your tracked jobs…"
           value={question} maxLength={600} onChange={(e) => setQuestion(e.target.value)} aria-label="Your question" />
