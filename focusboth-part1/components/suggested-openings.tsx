@@ -7,12 +7,21 @@ import type { Opening, SalaryRange, WorkType } from "@/lib/types";
 import { Status } from "./ui";
 
 const PAGE_SIZES = [10, 25, 50, 100] as const;
+/** Posted filter. "from" and "to" are hours ago; a band such as 3-4 hours covers postings shown as "3h ago" or "4h ago". */
 const POSTED_WINDOWS = [
-  { label: "Last 24 hours", hours: 24 },
-  { label: "Last 3 days", hours: 72 },
-  { label: "Last 7 days", hours: 168 },
-  { label: "Last 30 days", hours: 720 },
-  { label: "Any time", hours: 0 },
+  { label: "Any time", from: 0, to: 0 },
+  { label: "Just now (under 1 hour)", from: 0, to: 1 },
+  { label: "1-2 hours ago", from: 1, to: 3 },
+  { label: "3-4 hours ago", from: 3, to: 5 },
+  { label: "5-7 hours ago", from: 5, to: 8 },
+  { label: "8-10 hours ago", from: 8, to: 11 },
+  { label: "11-14 hours ago", from: 11, to: 15 },
+  { label: "15-19 hours ago", from: 15, to: 20 },
+  { label: "20-24 hours ago", from: 20, to: 25 },
+  { label: "Last 24 hours", from: 0, to: 24 },
+  { label: "Last 3 days", from: 0, to: 72 },
+  { label: "Last 7 days", from: 0, to: 168 },
+  { label: "Last 30 days", from: 0, to: 720 },
 ];
 
 type WorkFilter = "All" | WorkType;
@@ -82,7 +91,8 @@ export function SuggestedOpeningsTable({
 
   const [workType, setWorkType] = useState<WorkFilter>("All");
   const [usOnly, setUsOnly] = useState(true);
-  const [postedHours, setPostedHours] = useState(0);
+  const [postedIndex, setPostedIndex] = useState(0);
+  const posted = POSTED_WINDOWS[postedIndex];
   const [locationQuery, setLocationQuery] = useState("");
   const [roleQuery, setRoleQuery] = useState("");
   const [company, setCompany] = useState("All employers");
@@ -109,7 +119,8 @@ export function SuggestedOpeningsTable({
             company: company === "All employers" ? "" : company,
             type: workType,
             us: usOnly ? "1" : "0",
-            hours: String(postedHours),
+            hours: String(posted.to),
+            minHours: String(posted.from),
             minPay: String(minSalary),
             sponsor: sponsorFilter,
             level,
@@ -143,7 +154,7 @@ export function SuggestedOpeningsTable({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [company, jobFunction, level, locationQuery, minSalary, page, pageSize, postedHours, reloadKey, roleQuery, sponsorFilter, usOnly, workType]);
+  }, [company, jobFunction, level, locationQuery, minSalary, page, pageSize, posted, reloadKey, roleQuery, sponsorFilter, usOnly, workType]);
 
   const visible = useMemo(() => openings.filter((opening) => !trackedKeys.has(opening.applyUrl)), [openings, trackedKeys]);
   const safePage = Math.min(page, pageCount - 1);
@@ -212,7 +223,8 @@ export function SuggestedOpeningsTable({
     (!level || o.level === level) &&
     (!jobFunction || o.jobFunction === jobFunction) &&
     (sponsorFilter === "yes" ? o.sponsor !== null : sponsorFilter === "no" ? o.sponsor === null : true) &&
-    (!postedHours || (o.postedAt && (web?.at ?? 0) - new Date(o.postedAt).getTime() <= postedHours * 3_600_000)));
+    (!posted.to || (Boolean(o.postedAt) && (web?.at ?? 0) - new Date(o.postedAt).getTime() <= posted.to * 3_600_000 &&
+      (web?.at ?? 0) - new Date(o.postedAt).getTime() >= posted.from * 3_600_000)));
 
   function renderRow(opening: Opening) {
     return (
@@ -290,8 +302,8 @@ export function SuggestedOpeningsTable({
         <button className={`filter ${usOnly ? "active" : ""}`} onClick={() => changeFilter(setUsOnly, !usOnly)}>
           United States only
         </button>
-        <select id="postedWindow" aria-label="Posted within" className="filter" value={postedHours} onChange={(e) => changeFilter(setPostedHours, Number(e.target.value))}>
-          {POSTED_WINDOWS.map((item) => <option key={item.hours} value={item.hours}>Posted: {item.label.toLowerCase()}</option>)}
+        <select id="postedWindow" aria-label="Posted within" className="filter" value={postedIndex} onChange={(e) => changeFilter(setPostedIndex, Number(e.target.value))}>
+          {POSTED_WINDOWS.map((item, index) => <option key={item.label} value={index}>Posted: {item.label.toLowerCase()}</option>)}
         </select>
         <select id="levelFilter" aria-label="Experience level" className="filter" value={level} onChange={(e) => changeFilter(setLevel, e.target.value)}>
           <option value="">Experience: any level</option>
