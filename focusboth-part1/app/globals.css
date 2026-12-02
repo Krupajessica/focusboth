@@ -454,6 +454,9 @@ input.filter::placeholder { color: var(--muted); }
 .px-check { border-top: 1px solid rgba(255,255,255,.14); padding-top: 16px; }
 .px-check .notice { margin: 0 0 10px; }
 .px-tick { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; font-size: 14.5px; line-height: 1.45; cursor: pointer; }
+.px-tick small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+.px-tally { margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-style: normal; font-size: 11.5px; font-weight: 700; background: rgba(142,230,200,.18); color: var(--ok, #8ee6c8); }
+.filter.active .px-tally { background: #0d0620; color: #fff; }
 .px-tick input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--lime); }
 .px-standing { margin: 12px 0 8px; padding: 12px 14px; border-radius: 14px; background: rgba(8,5,22,.45); border: 1px solid rgba(255,255,255,.16); font-size: 14.5px; line-height: 1.5; }
 .px-src { border-top: 1px solid rgba(255,255,255,.14); margin-top: 14px; padding-top: 14px; display: flex; flex-direction: column; gap: 6px; }
