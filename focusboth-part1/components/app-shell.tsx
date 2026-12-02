@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AccountButton, AccountSync, DeleteMyData } from "./account";
 import { useCompassStore } from "./compass-store";
 
 const icon = (d: string) => (
@@ -20,8 +21,9 @@ const navItems = [
   { href: "/ask", label: "Ask", icon: icon("M5 18l-1 3l4-2h8a4 4 0 0 0 4-4V8a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v7a4 4 0 0 0 1 3M9 10h6M9 13h4") },
 ];
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children, accounts = false }: { children: React.ReactNode; accounts?: boolean }) {
   const pathname = usePathname();
+  const onAuthPage = pathname.startsWith("/sign-in") || pathname.startsWith("/sign-up");
   const { data, resetDemo } = useCompassStore();
   const initials = data.profile.studentName
     .split(" ")
@@ -37,6 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <i className="g2" />
         <i className="g3" />
       </div>
+      {accounts && <AccountSync />}
       <div className="app-shell">
         <header className="sidebar">
           <Link className="brand" href="/">
@@ -44,7 +47,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <strong>FocusBoth</strong>
           </Link>
           <nav className="nav" aria-label="Primary navigation">
-            {navItems.map((item) => {
+            {!onAuthPage && navItems.map((item) => {
               const active = pathname === item.href;
               return (
                 <Link className={`nav-link ${active ? "active" : ""}`} href={item.href} key={item.href}>
@@ -55,16 +58,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
           <div className="shell-right">
-            <div className="student-chip">
-              <div className="avatar">{initials}</div>
-              <span>{data.profile.studentName}</span>
-            </div>
+            {onAuthPage ? (
+              <span className="student-chip">
+                <Link className="nav-link" href="/sign-in">Log in</Link>
+                <Link className="nav-link active" href="/sign-up">Sign up</Link>
+              </span>
+            ) : (
+              <div className="student-chip">
+                {accounts ? <AccountButton /> : <div className="avatar">{initials}</div>}
+                <span>{data.profile.studentName}</span>
+              </div>
+            )}
           </div>
         </header>
         <main className="main">{children}</main>
         <footer className="shell-foot">
-          <span>Guide and monitor — not a therapist, not a lawyer. Your edits stay in this browser.</span>
-          <button className="btn secondary" onClick={resetDemo}>Reset demo</button>
+          <span>
+            Guide and monitor — not a therapist, not a lawyer.{" "}
+            {accounts ? "Your visa dates and tracked applications are saved to your account." : "Your edits stay in this browser."}
+          </span>
+          <span className="actions">
+            {accounts && !onAuthPage && <DeleteMyData />}
+            {!onAuthPage && <button className="btn secondary" onClick={resetDemo}>Reset demo</button>}
+          </span>
         </footer>
       </div>
     </div>
