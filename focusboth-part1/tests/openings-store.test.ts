@@ -31,6 +31,10 @@ describe("server-side posting search", () => {
   it("applies country, recency, employer, type and pay filters", () => {
     expect(searchOpenings(data, { ...base, usOnly: true }).total).toBe(3);
     expect(searchOpenings(data, { ...base, hours: 24 }).rows.map((r) => r.id)).toEqual(["1", "3"]);
+    // A band: posted at least 3 hours ago and at most 30 hours ago leaves out the newest posting.
+    const band = searchOpenings(data, { ...base, hours: 30, minHours: 3 }).rows.map((r) => r.id);
+    expect(band.every((id) => searchOpenings(data, { ...base, hours: 30 }).rows.some((r) => r.id === id))).toBe(true);
+    expect(searchOpenings(data, { ...base, hours: 30, minHours: 1000 }).rows).toEqual([]);
     expect(searchOpenings(data, { ...base, company: "Globex", workType: "Internship" }).rows.map((r) => r.id)).toEqual(["4"]);
     expect(searchOpenings(data, { ...base, minPay: 250_000 }).rows.map((r) => r.id)).toEqual(["1"]);
     expect(searchOpenings(data, { ...base, location: "austin" }).total).toBe(1);
