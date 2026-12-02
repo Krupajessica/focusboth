@@ -475,6 +475,13 @@ input.filter::placeholder { color: var(--muted); }
 @media (max-width: 980px) { .px-detail { grid-template-columns: minmax(0, 1fr); } .px-ask { position: static; } }
 @media (max-width: 640px) { .px-cols, .px-facts { grid-template-columns: 1fr; } .px-timeline { padding: 20px 16px 16px; } }
 
+/* Stage picker: which visa stage an answer is for */
+.stagepick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; font-size: 13px; color: var(--muted); }
+.stagepick-q { font-weight: 600; color: var(--ink); }
+.stagepick .filter { font-size: 12.5px; padding: 6px 12px; }
+.stagepick-dates { flex-basis: 100%; font-size: 12.5px; }
+.stagepick-dates a { color: var(--ink); text-underline-offset: 3px; }
+
 /* Wellbeing: week plan */
 .weekhero { border-radius: 28px; background: linear-gradient(160deg, color-mix(in srgb, var(--violet) 80%, transparent), color-mix(in srgb, var(--blue) 70%, transparent)); border: 1px solid rgba(255,255,255,.2); box-shadow: 0 30px 80px -40px var(--vivid-shadow); padding: 26px 32px; display: flex; flex-direction: column; gap: 16px; margin-bottom: 20px; color: #fff; }
 .weektop { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
