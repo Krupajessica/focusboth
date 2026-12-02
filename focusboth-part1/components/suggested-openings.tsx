@@ -94,7 +94,7 @@ export function SuggestedOpeningsTable({
   const [page, setPage] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [web, setWeb] = useState<{ query: string; rows: Opening[]; note: string; busy: boolean } | null>(null);
+  const [web, setWeb] = useState<{ query: string; rows: Opening[]; note: string; busy: boolean; at: number } | null>(null);
 
   // The search runs on the server; wait for a pause in typing before asking.
   useEffect(() => {
@@ -183,19 +183,36 @@ export function SuggestedOpeningsTable({
     };
   }, [salaries, visible]);
 
-  async function searchWeb() {
+  /** Asks the other job sites. Adzuna runs with every search; Google Jobs only when asked, because its monthly allowance is small. */
+  async function searchWeb(source: "adzuna" | "all") {
     const query = roleQuery.trim();
-    if (!query) return;
-    setWeb({ query, rows: [], note: "", busy: true });
+    if (query.length < 3) return;
+    setWeb((current) => ({ query, rows: current?.query === query ? current.rows : [], note: "", busy: true, at: current?.at ?? 0 }));
     try {
       const params = new URLSearchParams({ q: query, location: locationQuery.trim() });
+      if (source === "adzuna") params.set("source", "adzuna");
       const response = await fetch(`/api/openings/web?${params}`);
       const payload = (await response.json()) as { openings?: Opening[]; note?: string };
-      setWeb({ query, rows: payload.openings ?? [], note: payload.note ?? "", busy: false });
+      setWeb({ query, rows: payload.openings ?? [], note: payload.note ?? "", busy: false, at: Date.now() });
     } catch {
-      setWeb({ query, rows: [], note: "The wider-web search could not be reached. Try again.", busy: false });
+      setWeb({ query, rows: [], note: "The wider-web search could not be reached. Try again.", busy: false, at: 0 });
     }
   }
+
+  // Other job sites follow the role and place typed above, after a longer pause than the main list.
+  useEffect(() => {
+    if (roleQuery.trim().length < 3) return;
+    const timer = setTimeout(() => void searchWeb("adzuna"), 1200);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roleQuery, locationQuery]);
+
+  // The same level, kind-of-work, H-1B and posted filters apply to listings from other sites.
+  const webRows = (web?.rows ?? []).filter((o) =>
+    (!level || o.level === level) &&
+    (!jobFunction || o.jobFunction === jobFunction) &&
+    (sponsorFilter === "yes" ? o.sponsor !== null : sponsorFilter === "no" ? o.sponsor === null : true) &&
+    (!postedHours || (o.postedAt && (web?.at ?? 0) - new Date(o.postedAt).getTime() <= postedHours * 3_600_000)));
 
   function renderRow(opening: Opening) {
     return (
@@ -353,19 +370,23 @@ export function SuggestedOpeningsTable({
         <div>
           <h2>Other job sites</h2>
           <p className="notice" style={{ margin: "4px 0 0" }}>
-            Searches Google Jobs, which gathers listings from many job sites. Up to 10 results per search; the employer is matched to H-1B records by exact legal name only.
+            Newest listings from many job sites, gathered by Adzuna, appear here for the role and place typed above
+            {web && !web.busy && web.rows.length > 0 ? ` (${webRows.length} of ${web.rows.length} shown after filters)` : ""}.
+            Google Jobs can be added with the button. Employers are matched to H-1B records by exact legal name only. Jobs by{" "}
+            <a href="https://www.adzuna.com" target="_blank" rel="noopener noreferrer">Adzuna</a>.
           </p>
         </div>
-        <button className="btn secondary" type="button" disabled={!roleQuery.trim() || web?.busy} onClick={() => void searchWeb()}>
-          {web?.busy ? "Searching…" : roleQuery.trim() ? `Search other sites for “${roleQuery.trim()}”` : "Type a role above first"}
+        <button className="btn secondary" type="button" disabled={roleQuery.trim().length < 3 || web?.busy} onClick={() => void searchWeb("all")}>
+          {web?.busy ? "Searching…" : roleQuery.trim().length >= 3 ? "Add Google Jobs results" : "Type a role above first"}
         </button>
       </div>
       {web && !web.busy && web.note && <p className="notice" style={{ margin: 0 }}>{web.note}</p>}
-      {web && web.rows.length > 0 && (
+      {web && !web.busy && web.rows.length > 0 && webRows.length === 0 && <p className="notice" style={{ margin: 0 }}>No listings from other sites match the filters above.</p>}
+      {webRows.length > 0 && (
         <div className="table-wrap table-scroll">
           <table>
             {tableHead}
-            <tbody>{web.rows.map(renderRow)}</tbody>
+            <tbody>{webRows.map(renderRow)}</tbody>
           </table>
         </div>
       )}
