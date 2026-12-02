@@ -9,10 +9,9 @@ import { CAREER_PATHS, addDays, fmtDay, parseDay } from "@/lib/paths-catalog";
 type Turn = { question: string; result?: AgentResult; error?: string; basis?: string };
 
 export default function PathsPage() {
-  const { data } = useCompassStore();
+  const { data, setPathCheck } = useCompassStore();
   const profile = data.profile;
   const [pathId, setPathId] = useState(CAREER_PATHS[0].id);
-  const [ticks, setTicks] = useState<Record<string, boolean[]>>({});
   const [chats, setChats] = useState<Record<string, Turn[]>>({});
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,6 +23,7 @@ export default function PathsPage() {
   }, []);
 
   const path = CAREER_PATHS.find((item) => item.id === pathId) ?? CAREER_PATHS[0];
+  const ticks = data.pathChecks ?? {};
   const marked = ticks[path.id] ?? [];
   const markedCount = path.check.items.filter((_, index) => marked[index]).length;
   const turns = chats[path.id] ?? [];
@@ -49,9 +49,9 @@ export default function PathsPage() {
   }, [profile, stem, today]);
 
   function toggle(index: number) {
-    const next = [...(ticks[path.id] ?? [])];
+    const next = path.check.items.map((_, i) => Boolean(marked[i]));
     next[index] = !next[index];
-    setTicks({ ...ticks, [path.id]: next });
+    setPathCheck(path.id, next);
   }
 
   async function ask(text: string) {
@@ -68,7 +68,7 @@ export default function PathsPage() {
       const response = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: `About the path "${path.name}": ${q}`, profile: profileFor(profile, stage), jobs: data.jobs, history }),
+        body: JSON.stringify({ question: `About the path "${path.name}". ${selfCheckNote} Question: ${q.slice(0, 380)}`, profile: profileFor(profile, stage), jobs: data.jobs, history }),
       });
       const payload = await response.json();
       turn = response.ok ? { question: q, basis: stageLine(profile, stage), result: payload as AgentResult } : { question: q, error: payload.error ?? "Request failed" };
@@ -90,10 +90,23 @@ export default function PathsPage() {
   }
 
   const check = path.check;
+  const total = check.items.length;
+  const missing = check.short.filter((_, index) => !marked[index]);
+  const advisor = ["opt", "stem", "startup", "degree", "employers", "grace"].includes(path.id) ? "your DSO" : "an immigration attorney";
+  /** What the ticks add up to, and the next step. Always the student's own answers, never a verdict. */
   const standing =
     check.kind === "count"
-      ? `You ticked ${markedCount} of ${check.items.length}. The official minimum is ${check.min}. Reaching the minimum does not mean approval: USCIS weighs all the evidence together.`
-      : `You ticked ${markedCount} of ${check.items.length}. Each of these is needed${markedCount === check.items.length ? "; ticking them all still is not a decision on your case." : "."}`;
+      ? markedCount >= (check.min ?? 0)
+        ? `You marked ${markedCount} of ${total}, which reaches the official minimum of ${check.min}. That is not approval: USCIS weighs how strong all the evidence is together. Next step: collect the proof listed under each item you ticked and have ${advisor} review it.`
+        : `You marked ${markedCount} of ${total}. The official minimum is ${check.min}, so by your own answers you would need ${(check.min ?? 0) - markedCount} more. The items you have not ticked show what each would take.`
+      : markedCount === total
+        ? `By your own answers all ${total} are true. Next step: gather the proof listed under each item and confirm with ${advisor}. This is still your self-check, not a decision.`
+        : `By your own answers ${total - markedCount} of ${total} ${total - markedCount === 1 ? "is" : "are"} still needed: ${missing.join("; ")}. This route is not open until every one is true.`;
+  /** A short summary of the self-check, sent with questions so the assistant can speak to what is missing. */
+  const selfCheckNote = markedCount === 0
+    ? ""
+    : `The student's own self-check (not verified): ticked ${markedCount} of ${total}${missing.length ? `; not ticked: ${missing.join("; ")}` : ""}.`.slice(0, 300);
+  const tally = (id: string, n: number) => (ticks[id] ?? []).slice(0, n).filter(Boolean).length;
 
   return (
     <div className="content pathsx">
@@ -123,6 +136,7 @@ export default function PathsPage() {
         {CAREER_PATHS.map((item) => (
           <button key={item.id} type="button" role="tab" aria-selected={item.id === path.id} className={`filter ${item.id === path.id ? "active" : ""}`} onClick={() => setPathId(item.id)}>
             {item.name}<small>{item.tag}</small>
+            {tally(item.id, item.check.items.length) > 0 && <em className="px-tally">{tally(item.id, item.check.items.length)} of {item.check.items.length}</em>}
           </button>
         ))}
       </div>
@@ -141,11 +155,11 @@ export default function PathsPage() {
 
           <div className="px-check">
             <h3>Check where I stand</h3>
-            <p className="notice">{check.intro} Your ticks stay on this screen and are not saved.</p>
+            <p className="notice">A quick way to see how close this route is for you. {check.intro} Your ticks are saved with your account and show on the path buttons above.</p>
             {check.items.map((item, index) => (
-              <label key={item} className="px-tick">
+              <label key={item} className={`px-tick ${marked[index] ? "on" : ""}`}>
                 <input type="checkbox" checked={Boolean(marked[index])} onChange={() => toggle(index)} />
-                <span>{item}</span>
+                <span>{item}<small>What would show it: {check.proof[index]}</small></span>
               </label>
             ))}
             <p className="px-standing" aria-live="polite">{standing}</p>
@@ -160,7 +174,7 @@ export default function PathsPage() {
 
         <section className="card px-ask">
           <h2>Ask about this path</h2>
-          <p className="notice">Answers come only from official sources and cite them. The assistant knows you are looking at “{path.name}”.</p>
+          <p className="notice">Answers come only from official sources and cite them. The assistant knows you are looking at “{path.name}”{markedCount > 0 ? " and which self-check items you have not ticked" : ""}.</p>
           <div className="px-chat">
             {turns.map((turn, index) => (
               <div key={`${turn.question}-${index}`} className="px-turn">
@@ -185,6 +199,7 @@ export default function PathsPage() {
             ))}
           </div>
           <div className="filter-row px-sug">
+            {markedCount > 0 && missing.length > 0 && <button type="button" className="filter" disabled={busy} onClick={() => void ask("What would it take to meet the items I have not ticked?")}>What would it take to meet the ones I am missing?</button>}
             {path.asks.map((item) => <button key={item} type="button" className="filter" disabled={busy} onClick={() => void ask(item)}>{item}</button>)}
           </div>
           <StagePicker profile={profile} value={stage} onChange={setStage} />
