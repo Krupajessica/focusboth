@@ -2,10 +2,11 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useCompassStore } from "@/components/compass-store";
+import { StagePicker, profileFor, stageLine, type StageChoice } from "@/components/stage-picker";
 import type { AgentResult } from "@/lib/agent";
 import { CAREER_PATHS, addDays, fmtDay, parseDay } from "@/lib/paths-catalog";
 
-type Turn = { question: string; result?: AgentResult; error?: string };
+type Turn = { question: string; result?: AgentResult; error?: string; basis?: string };
 
 export default function PathsPage() {
   const { data } = useCompassStore();
@@ -15,6 +16,7 @@ export default function PathsPage() {
   const [chats, setChats] = useState<Record<string, Turn[]>>({});
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<StageChoice>("saved");
   // "Today" is read once in the browser, after loading, so the server and the browser never disagree about the date.
   const [today, setToday] = useState<Date | null>(null);
   useEffect(() => {
@@ -66,10 +68,10 @@ export default function PathsPage() {
       const response = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: `About the path "${path.name}": ${q}`, profile, jobs: data.jobs, history }),
+        body: JSON.stringify({ question: `About the path "${path.name}": ${q}`, profile: profileFor(profile, stage), jobs: data.jobs, history }),
       });
       const payload = await response.json();
-      turn = response.ok ? { question: q, result: payload as AgentResult } : { question: q, error: payload.error ?? "Request failed" };
+      turn = response.ok ? { question: q, basis: stageLine(profile, stage), result: payload as AgentResult } : { question: q, error: payload.error ?? "Request failed" };
     } catch {
       // keeps the network-error turn
     }
@@ -175,6 +177,7 @@ export default function PathsPage() {
                         ))}
                       </div>
                     )}
+                    {turn.basis && <p className="notice">{turn.basis}</p>}
                     {!turn.result.grounded && <p className="notice">No official passage is cited in this reply. Treat it as unverified.</p>}
                   </article>
                 )}
@@ -184,6 +187,7 @@ export default function PathsPage() {
           <div className="filter-row px-sug">
             {path.asks.map((item) => <button key={item} type="button" className="filter" disabled={busy} onClick={() => void ask(item)}>{item}</button>)}
           </div>
+          <StagePicker profile={profile} value={stage} onChange={setStage} />
           <form className="searchbar" onSubmit={(event: FormEvent) => { event.preventDefault(); void ask(question); }}>
             <input aria-label={`Ask about ${path.name}`} placeholder={`Ask about ${path.name.toLowerCase()}…`} value={question} maxLength={500} onChange={(event) => setQuestion(event.target.value)} />
             <button className="btn primary" type="submit" disabled={busy || !question.trim()}>{busy ? "Thinking…" : "Ask"}</button>
