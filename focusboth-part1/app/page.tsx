@@ -124,7 +124,7 @@ export default function Home() {
         <div>
           {[0, 1].map((k) => (
             <span key={k} style={{ display: "contents" }}>
-              <span>539,975 H-1B filings analysed</span><span>20,841 employers scored</span><span>366 official rule passages</span>
+              <span>539,975 H-1B filings analysed</span><span>20,841 employers scored</span><span>426 official rule passages</span>
               <span>{jobs.length} roles tracked, {activeJobs.length} active</span><span>{qualifyingJobs.length} clear all three visa rules</span><span>Answers cited to official sources</span>
             </span>
           ))}
