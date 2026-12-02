@@ -76,7 +76,7 @@ export default function AskPage() {
         <div className="eyebrow">Ask FocusBoth</div>
         <h1>Answers with sources, not guesses.</h1>
         {turns.length === 0 && (
-          <p className="lead">Answers OPT and STEM OPT questions only from official USCIS pages and 8 CFR 214.2, and uses FocusBoth&apos;s own data and rules for your dates and employers.</p>
+          <p className="lead">Answers OPT, STEM OPT, cap-gap and H-1B questions only from official USCIS, DHS and ICE pages and the federal regulations (8 CFR), and uses FocusBoth&apos;s own data and rules for your dates and employers.</p>
         )}
       </section>
 
