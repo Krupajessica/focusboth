@@ -68,7 +68,7 @@ export default function PathsPage() {
       const response = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: `About the path "${path.name}". ${selfCheckNote} Question: ${q.slice(0, 380)}`, profile: profileFor(profile, stage), jobs: data.jobs, history }),
+        body: JSON.stringify({ question: `About the path "${path.name}". ${selfCheckNote} Question: ${q.slice(0, 200)}`, profile: profileFor(profile, stage), jobs: data.jobs, history }),
       });
       const payload = await response.json();
       turn = response.ok ? { question: q, basis: stageLine(profile, stage), result: payload as AgentResult } : { question: q, error: payload.error ?? "Request failed" };
@@ -105,7 +105,9 @@ export default function PathsPage() {
   /** A short summary of the self-check, sent with questions so the assistant can speak to what is missing. */
   const selfCheckNote = markedCount === 0
     ? ""
-    : `The student's own self-check (not verified): ticked ${markedCount} of ${total}${missing.length ? `; not ticked: ${missing.join("; ")}` : ""}.`.slice(0, 300);
+    : `${check.kind === "count"
+        ? `This path needs at least ${check.min} of ${total} criteria, not all of them${markedCount >= (check.min ?? 0) ? "; the student's ticks reach that minimum" : `; the student needs ${(check.min ?? 0) - markedCount} more, of their choice`}.`
+        : `This path needs all ${total} conditions.`} The student's own self-check (not verified): ticked ${markedCount} of ${total}${missing.length ? `; not ticked: ${missing.join("; ")}` : ""}.`.slice(0, 330);
   const tally = (id: string, n: number) => (ticks[id] ?? []).slice(0, n).filter(Boolean).length;
 
   return (
