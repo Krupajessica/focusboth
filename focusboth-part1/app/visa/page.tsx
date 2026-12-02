@@ -21,8 +21,8 @@ function fieldNote(key: string, stem: boolean) {
       return "The 'card expires' date on your EAD card. Your work permission ends on this date unless an extension applies.";
     case "nextReportingDate":
       return stem
-        ? "On STEM OPT there is a fixed schedule: every 6 months from your STEM OPT start date you confirm your name, address, employer and job status with your DSO, even if nothing changed. Enter the next 6-month date. Changes, including losing your job, are reported within 10 days. Confirm the date with your DSO."
-        : "On regular post-completion OPT there is no fixed 6-month report. You report a change (a new job, a job ending, a new address or name) to your DSO within 10 days of it. Use this field as your own reminder for the next thing that is due, or enter a date your school gave you. Confirm with your DSO.";
+        ? "On STEM OPT there is a fixed schedule: every 6 months from your STEM OPT start date you confirm your name, address, employer and job status with your DSO, even if nothing changed. Enter the next 6-month date. Changes, including losing your job, are reported within 10 days. Confirm the date with your DSO. This field is optional."
+        : "On regular post-completion OPT there is no fixed 6-month report. You report a change (a new job, a job ending, a new address or name) to your DSO within 10 days of it. Use this field as your own reminder for the next thing that is due, or enter a date your school gave you, or leave it empty. Confirm with your DSO.";
     default:
       return "";
   }
@@ -105,12 +105,12 @@ export default function VisaPage() {
             <span className="tile-foot" style={{ display: "block", marginTop: 8 }}>{p.unemploymentDaysUsed} of {allowance.cap} used</span>
           </div>
         </div>
-        <div className={`tile stat ${reportDue || !reportSet ? "warnbox" : "glass"}`}>
+        <div className={`tile stat ${reportDue ? "warnbox" : "glass"}`}>
           <span className="tile-label">Next report to your DSO</span>
           <div className="huge">{!reportSet ? "Not set" : reportDue ? "Due" : `${reportIn} days`}</div>
           <span className="tile-foot">
             {!reportSet
-              ? "Add your next reporting date below."
+              ? "Optional. Add a date below if you want a reminder."
               : reportDue
                 ? `Reporting date was ${fmt(p.nextReportingDate)}. Confirm with your DSO, then enter the next date.`
                 : `On ${fmt(p.nextReportingDate)}`}
@@ -146,11 +146,11 @@ export default function VisaPage() {
               ["programEndDate", "Program end date"],
               ["eadStartDate", "EAD start date"],
               ["eadEndDate", "EAD end date"],
-              ["nextReportingDate", "Next reporting date"],
+              ["nextReportingDate", "Next reporting date (optional)"],
             ].map(([key, label]) => (
               <div className="field" key={key}>
                 <label htmlFor={key}>{label} <Hint label={label}>{fieldNote(key, draft.visaStatus === "F-1 STEM OPT")}</Hint></label>
-                <input id={key} type="date" className="input" value={draft[key as keyof VisaProfile] as string} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} required />
+                <input id={key} type="date" className="input" value={draft[key as keyof VisaProfile] as string} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} required={key !== "nextReportingDate"} />
               </div>
             ))}
           </div>
