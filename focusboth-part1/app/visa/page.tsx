@@ -2,9 +2,31 @@
 
 import { FormEvent, useState } from "react";
 import { useCompassStore } from "@/components/compass-store";
-import { Status } from "@/components/ui";
+import { Hint, Status } from "@/components/ui";
 import { daysBetween, daysUntil, unemploymentAllowance } from "@/lib/compass-engine";
 import type { VisaProfile } from "@/lib/types";
+
+/** Plain-language notes shown beside each field. The reporting note depends on the visa stage. */
+function fieldNote(key: string, stem: boolean) {
+  switch (key) {
+    case "visaStatus":
+      return "F-1 OPT is the first period of post-completion OPT, up to 12 months. F-1 STEM OPT is the 24-month extension for STEM degrees. Your choice sets the unemployment limit (90 or 150 days) and the reporting rule used here.";
+    case "usedDays":
+      return "Days since your EAD start date on which you had no qualifying job. The limit is 90 days on post-completion OPT, or 150 days in total once you have the STEM extension. Your DSO's SEVIS record holds the official count.";
+    case "programEndDate":
+      return "The program end date printed on your Form I-20.";
+    case "eadStartDate":
+      return "The 'valid from' date on your EAD card. You may not start work before it.";
+    case "eadEndDate":
+      return "The 'card expires' date on your EAD card. Your work permission ends on this date unless an extension applies.";
+    case "nextReportingDate":
+      return stem
+        ? "On STEM OPT there is a fixed schedule: every 6 months from your STEM OPT start date you confirm your name, address, employer and job status with your DSO, even if nothing changed. Enter the next 6-month date. Changes, including losing your job, are reported within 10 days. Confirm the date with your DSO."
+        : "On regular post-completion OPT there is no fixed 6-month report. You report a change (a new job, a job ending, a new address or name) to your DSO within 10 days of it. Use this field as your own reminder for the next thing that is due, or enter a date your school gave you. Confirm with your DSO.";
+    default:
+      return "";
+  }
+}
 
 export default function VisaPage() {
   const { data, updateProfile } = useCompassStore();
@@ -103,21 +125,21 @@ export default function VisaPage() {
 
       <div>
         <form className="card" onSubmit={submit}>
-          <div className="card-head"><h2>Edit my dates</h2>{saved && <Status>Saved locally</Status>}</div>
+          <div className="card-head"><h2>Edit my dates</h2>{saved && <Status>Saved</Status>}</div>
           <div className="form-grid">
             <div className="field span-2">
               <label htmlFor="studentName">Student name</label>
               <input id="studentName" className="input" value={draft.studentName} onChange={(e) => setDraft({ ...draft, studentName: e.target.value })} required />
             </div>
             <div className="field">
-              <label htmlFor="visaStatus">Visa stage</label>
+              <label htmlFor="visaStatus">Visa stage <Hint label="Visa stage">{fieldNote("visaStatus", false)}</Hint></label>
               <select id="visaStatus" className="input" value={draft.visaStatus} onChange={(e) => setDraft({ ...draft, visaStatus: e.target.value as VisaProfile["visaStatus"] })}>
                 <option>F-1 OPT</option>
                 <option>F-1 STEM OPT</option>
               </select>
             </div>
             <div className="field">
-              <label htmlFor="usedDays">Unemployment days used</label>
+              <label htmlFor="usedDays">Unemployment days used <Hint label="Unemployment days used">{fieldNote("usedDays", false)}</Hint></label>
               <input id="usedDays" type="number" min="0" max="150" className="input" value={draft.unemploymentDaysUsed} onChange={(e) => setDraft({ ...draft, unemploymentDaysUsed: Number(e.target.value) })} />
             </div>
             {[
@@ -127,7 +149,7 @@ export default function VisaPage() {
               ["nextReportingDate", "Next reporting date"],
             ].map(([key, label]) => (
               <div className="field" key={key}>
-                <label htmlFor={key}>{label}</label>
+                <label htmlFor={key}>{label} <Hint label={label}>{fieldNote(key, draft.visaStatus === "F-1 STEM OPT")}</Hint></label>
                 <input id={key} type="date" className="input" value={draft[key as keyof VisaProfile] as string} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} required />
               </div>
             ))}
@@ -136,7 +158,7 @@ export default function VisaPage() {
             <button className="btn primary" type="submit">Save dates</button>
             <button className="btn secondary" type="button" onClick={() => setDraft(data.profile)}>Undo edits</button>
           </div>
-          <p className="notice">Saved to this browser only. The dashboard and path engine update immediately.</p>
+          <p className="notice">Hover or tap the small i beside a field for what to enter. Saved to your account when you are logged in. The dashboard and path engine update immediately.</p>
         </form>
       </div>
     </div>
