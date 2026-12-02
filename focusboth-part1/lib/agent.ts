@@ -17,11 +17,11 @@ import { predictSoc } from "./title-model";
 import type { Job, VisaProfile } from "./types";
 
 export const NO_SOURCE_ANSWER =
-  "I could not find this in the official USCIS or 8 CFR 214.2 sources I search, so I won't guess. Please ask your Designated School Official (DSO). For a question about your own case, an immigration attorney is the right person.";
+  "I could not find this in the official USCIS, DHS and federal-regulation sources I search, so I won't guess. Please ask your Designated School Official (DSO). For a question about your own case, an immigration attorney is the right person.";
 
 const SYSTEM = `You are "Ask FocusBoth", an assistant for F-1 international students on OPT or STEM OPT.
 You MUST follow these rules:
-1. For any question about visa, OPT, STEM OPT, unemployment days, reporting, E-Verify, H-1B or cap-gap rules, call search_policy first and answer ONLY from the passages it returns. Cite every policy sentence with the passage tag, e.g. [S2]. Never cite a tag you were not given.
+1. For any question about visa, OPT, STEM OPT, CPT, unemployment days, reporting, E-Verify, changing employers, travel and re-entry, the grace period, H-1B (cap, registration, selection, fees, length of stay) or cap-gap rules, call search_policy first and answer ONLY from the passages it returns. Write the search query in the official wording (for example "unemployment" for "laid off", "new employer Form I-983" for "switching jobs"). If the passages do not answer the question, search ONE more time with different words before giving up. Cite every policy sentence with the passage tag, e.g. [S2]. Never cite a tag you were not given. If two passages disagree, follow the regulation (8 CFR) over a guidance page and say that the sources differ.
 2. If search_policy returns no passages, reply exactly: NO_SOURCE.
 3. For the student's own dates, remaining unemployment days, or whether a tracked job passes the FocusBoth rules, call check_my_visa_clock and report its numbers exactly. Do not compute dates yourself.
 4. For an employer's H-1B sponsorship history, call lookup_employer. For what occupation or typical H-1B wage a job title maps to, call classify_job_title. Report numbers exactly as returned and name the source (U.S. DOL LCA data).
@@ -48,8 +48,8 @@ export function userText(question: string, history: PastTurn[] = []) {
 
 const TOOLS = [{
   functionDeclarations: [
-    { name: "search_policy", description: "Search official USCIS pages and 8 CFR 214.2 for OPT / STEM OPT / cap-gap rules. Returns tagged passages to cite.",
-      parameters: { type: "OBJECT", properties: { query: { type: "STRING", description: "Search query in plain words" } }, required: ["query"] } },
+    { name: "search_policy", description: "Search the official sources: 8 CFR 214.2(f) and 274a.12, the USCIS Policy Manual chapter on practical training, USCIS pages on OPT, STEM OPT, cap-gap and H-1B, DHS Study in the States STEM OPT pages, and the ICE SEVP travel FAQ. Returns tagged passages to cite.",
+      parameters: { type: "OBJECT", properties: { query: { type: "STRING", description: "Search query using the official terms for the topic" } }, required: ["query"] } },
     { name: "lookup_employer", description: "H-1B LCA filing history and FocusBoth sponsorship score for an employer name, from U.S. DOL data.",
       parameters: { type: "OBJECT", properties: { name: { type: "STRING", description: "Employer name, ideally the legal name" } }, required: ["name"] } },
     { name: "classify_job_title", description: "Map a job title to its most likely SOC occupation and the DOL entry-level (Level I) median H-1B wage.",
@@ -70,7 +70,7 @@ type Content = { role: "user" | "model"; parts: Part[] };
 /** Runs one tool. Pure except for reading the bundled data files. */
 export function runTool(name: string, args: Record<string, unknown>, ctx: AgentContext, hits: Map<string, Hit>) {
   if (name === "search_policy") {
-    const found = searchPolicy(String(args.query ?? ""), 4);
+    const found = searchPolicy(String(args.query ?? ""), 5);
     const passages = found.map((h) => {
       const existing = [...hits.entries()].find(([, v]) => v.id === h.id);
       const tag = existing ? existing[0] : `S${hits.size + 1}`;
