@@ -133,7 +133,11 @@ export default function Home() {
 
       <div className="alert" style={{ marginBottom: 18 }}>
         <strong>Clock check</strong>
-        <span>{profile.visaStatus === "F-1 STEM OPT" ? "Your next STEM OPT validation report" : "Your next reminder to check in with your DSO"} is set for {profile.nextReportingDate}. Confirm the date with your DSO before relying on it.</span>
+        <span>
+          {!profile.nextReportingDate
+            ? "No DSO reporting reminder is set. Any change of job, address or name is reported to your DSO within 10 days; you can add a reminder date on Visa Clock."
+            : `${profile.visaStatus === "F-1 STEM OPT" ? "Your next STEM OPT validation report" : "Your next reminder to check in with your DSO"} is set for ${profile.nextReportingDate}. Confirm the date with your DSO before relying on it.`}
+        </span>
       </div>
 
       <div className="grid grid-3">
