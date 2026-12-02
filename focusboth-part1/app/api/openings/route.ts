@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
     workType: params.get("type") ?? "All",
     usOnly: params.get("us") !== "0",
     hours: Number(params.get("hours")) || 0,
+    minHours: Number(params.get("minHours")) || 0,
     minPay: Number(params.get("minPay")) || 0,
     sponsor: params.get("sponsor") ?? "any",
     level: params.get("level") ?? "",
