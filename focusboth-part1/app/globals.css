@@ -70,9 +70,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
 /* Shell: one top bar */
 .app-shell { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; }
 .sidebar {
-  position: sticky; top: 0; z-index: 10; height: 72px; padding: 0 40px;
+  position: sticky; top: 0; z-index: 60; height: 72px; padding: 0 40px;
   display: flex; align-items: center; justify-content: space-between; gap: 20px;
-  background: rgba(8,5,22,.55); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+  background: rgba(8,5,22,.82); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
   border-bottom: 1px solid rgba(255,255,255,.08);
 }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
