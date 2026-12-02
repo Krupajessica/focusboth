@@ -24,6 +24,8 @@ const opts = { apiKey: "test", model: "test-model", baseUrl: "https://example.te
 describe("follow-up questions", () => {
   it("sends a lone question unchanged", () => {
     expect(userText("How long is STEM OPT?")).toBe("How long is STEM OPT?");
+    expect(userText("Can I volunteer?", [], "F-1 OPT")).toMatch(/^Student's current stage: regular post-completion OPT/);
+    expect(userText("Can I volunteer?", [], "F-1 STEM OPT")).toMatch(/^Student's current stage: STEM OPT extension/);
   });
   it("puts up to three earlier turns in front of the new question", () => {
     const history = [1, 2, 3, 4].map((n) => ({ question: `q${n}`, answer: `a${n}` }));
