@@ -408,6 +408,11 @@ input.filter::placeholder { color: var(--muted); }
 .table-scroll td:last-child { z-index: 1; background: rgba(27,20,38,.94); box-shadow: -16px 0 18px -16px rgba(0,0,0,.7); }
 .table-scroll thead th:last-child { z-index: 2; }
 
+/* Sign-in and sign-up pages */
+.authpage { max-width: 560px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; }
+.authpage h1 { font-size: clamp(30px, 4vw, 44px); margin: 0; }
+.authpage .lead { margin-bottom: 14px; }
+
 /* Wellbeing: week plan */
 .weekhero { border-radius: 28px; background: linear-gradient(160deg, color-mix(in srgb, var(--violet) 80%, transparent), color-mix(in srgb, var(--blue) 70%, transparent)); border: 1px solid rgba(255,255,255,.2); box-shadow: 0 30px 80px -40px var(--vivid-shadow); padding: 26px 32px; display: flex; flex-direction: column; gap: 16px; margin-bottom: 20px; color: #fff; }
 .weektop { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
