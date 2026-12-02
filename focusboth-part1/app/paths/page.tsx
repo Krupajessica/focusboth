@@ -6,7 +6,7 @@ import { StagePicker, profileFor, stageLine, type StageChoice } from "@/componen
 import type { AgentResult } from "@/lib/agent";
 import { CAREER_PATHS, addDays, fmtDay, parseDay } from "@/lib/paths-catalog";
 
-type Turn = { question: string; result?: AgentResult; error?: string; basis?: string };
+type Turn = { question: string; result?: AgentResult; error?: string; basis?: string; usedTicks?: boolean };
 
 export default function PathsPage() {
   const { data, setPathCheck } = useCompassStore();
@@ -72,7 +72,7 @@ export default function PathsPage() {
         body: JSON.stringify({ question: `About the path "${path.name}". ${selfCheckNote} Question: ${q.slice(0, 200)}${detail}`, profile: profileFor(profile, stage), jobs: data.jobs, history }),
       });
       const payload = await response.json();
-      turn = response.ok ? { question: q, basis: stageLine(profile, stage), result: payload as AgentResult } : { question: q, error: payload.error ?? "Request failed" };
+      turn = response.ok ? { question: q, basis: stageLine(profile, stage), usedTicks: selfCheckNote !== "", result: payload as AgentResult } : { question: q, error: payload.error ?? "Request failed" };
     } catch {
       // keeps the network-error turn
     }
@@ -195,6 +195,7 @@ export default function PathsPage() {
                       </div>
                     )}
                     {turn.basis && <p className="notice">{turn.basis}</p>}
+                    {turn.usedTicks && <p className="notice">This answer used your own self-check ticks. They are not verified, so “meet” here only means “ticked”.</p>}
                     {!turn.result.grounded && <p className="notice">No official passage is cited in this reply. Treat it as unverified.</p>}
                   </article>
                 )}
