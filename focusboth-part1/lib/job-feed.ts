@@ -79,8 +79,10 @@ export function isUnitedStates(location: string) {
 export function formatRelativeTime(iso: string) {
   const posted = new Date(iso).getTime();
   if (Number.isNaN(posted)) return "unknown";
-  const hours = Math.floor((Date.now() - posted) / 3_600_000);
-  if (hours < 1) return "just now";
+  const minutes = Math.floor((Date.now() - posted) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   if (days < 30) return `${days}d ago`;
