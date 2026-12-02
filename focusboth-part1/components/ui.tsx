@@ -66,3 +66,13 @@ export function Progress({ value, warning = false }: { value: number; warning?: 
     </div>
   );
 }
+
+/** A small "i" next to a form label. The note shows on hover, on keyboard focus and on tap. */
+export function Hint({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <span className="hint">
+      <button type="button" className="hint-btn" aria-label={`About ${label}`}>i</button>
+      <span className="hint-note" role="tooltip">{children}</span>
+    </span>
+  );
+}
