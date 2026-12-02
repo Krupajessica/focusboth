@@ -133,7 +133,7 @@ export default function Home() {
 
       <div className="alert" style={{ marginBottom: 18 }}>
         <strong>Clock check</strong>
-        <span>Your next STEM OPT reporting date is {profile.nextReportingDate}. Confirm this prototype date with your DSO before relying on it.</span>
+        <span>{profile.visaStatus === "F-1 STEM OPT" ? "Your next STEM OPT validation report" : "Your next reminder to check in with your DSO"} is set for {profile.nextReportingDate}. Confirm the date with your DSO before relying on it.</span>
       </div>
 
       <div className="grid grid-3">
