@@ -101,14 +101,20 @@ async function fromAdzuna(q: string, location: string): Promise<SourceResult> {
   const appKey = process.env.ADZUNA_APP_KEY?.trim();
   if (!appId || !appKey) return { openings: [], status: "off" };
   try {
-    const params = new URLSearchParams({ app_id: appId, app_key: appKey, results_per_page: "50", what: q, sort_by: "date", max_days_old: "30" });
-    if (location && !/^united states$/i.test(location)) params.set("where", location);
-    const response = await fetch(`https://api.adzuna.com/v1/api/jobs/us/search/1?${params}`, {
-      headers: { Accept: "application/json" },
-      next: { revalidate: 3600 },
-      signal: AbortSignal.timeout(15_000),
-    });
-    const payload = (await response.json().catch(() => ({}))) as { results?: AdzunaJob[]; count?: number; display?: string; exception?: string };
+    type Payload = { results?: AdzunaJob[]; count?: number; display?: string };
+    const ask = async (field: "title_only" | "what") => {
+      const params = new URLSearchParams({ app_id: appId, app_key: appKey, results_per_page: "50", [field]: q, sort_by: "date", max_days_old: "30" });
+      if (location && !/^united states$/i.test(location)) params.set("where", location);
+      const response = await fetch(`https://api.adzuna.com/v1/api/jobs/us/search/1?${params}`, {
+        headers: { Accept: "application/json" },
+        next: { revalidate: 3600 },
+        signal: AbortSignal.timeout(12_000),
+      });
+      return { response, payload: (await response.json().catch(() => ({}))) as Payload };
+    };
+    // Match the words against the job title first; only if nothing comes back, match them anywhere in the ad.
+    let { response, payload } = await ask("title_only");
+    if (response.ok && !payload.results?.length) ({ response, payload } = await ask("what"));
     if (!response.ok) return { openings: [], status: `answered ${response.status}${payload.display ? `: ${payload.display.slice(0, 120)}` : ""}` };
     const openings = (payload.results ?? []).flatMap((job) => {
       const company = job.company?.display_name?.trim();
