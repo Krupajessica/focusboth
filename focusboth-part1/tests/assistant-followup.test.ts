@@ -54,6 +54,13 @@ describe("citation retry", () => {
     const r = await askAgentOpenAI("what if my EAD is late?", ctx, { ...opts, fetchImpl });
     expect(r.answer).toBe(NO_SOURCE_ANSWER);
   });
+  it("recognises a citation wrapped in invisible zero-width characters", async () => {
+    const { fetchImpl, bodies } = fakeChat(["You can be unemployed for 150 days [\u200bS1\u200b]. Confirm with your DSO."]);
+    const r = await askAgentOpenAI("unemployment?", ctx, { ...opts, fetchImpl });
+    expect(bodies).toHaveLength(2);
+    expect(r.citations.map((c) => c.tag)).toEqual(["S1"]);
+    expect(r.answer).toContain("[S1]");
+  });
   it("retries only once", async () => {
     const { fetchImpl, bodies } = fakeChat(["Uncited one. Confirm with your DSO.", "Uncited two. Confirm with your DSO."]);
     const r = await askAgentOpenAI("unemployment?", ctx, { ...opts, fetchImpl });
