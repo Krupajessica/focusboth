@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchConferences } from "@/lib/conference-feed";
 import type { DiscoveryEvent } from "@/lib/event-types";
-import { resolvePlace } from "@/lib/us-locations";
+import { resolvePlace, US_STATES } from "@/lib/us-locations";
 
 export const revalidate = 1800;
+/** Google Events is read live and can take over ten seconds the first time a hobby is searched. */
+export const maxDuration = 30;
+/** Google Events returns ten events per page. Each page read is one SerpApi search. */
+const GOOGLE_EVENT_PAGES = 3;
 
 type DevpostHackathon = {
   id: number;
@@ -146,21 +150,38 @@ async function fetchGoogleEvents(hobby: string, cityState: string): Promise<Disc
   const apiKey = process.env.SERPAPI_KEY?.trim();
   if (!apiKey || !hobby || !cityState) return [];
   try {
-    const params = new URLSearchParams({
-      engine: "google_events",
-      q: `${/events?$/i.test(hobby) ? hobby : `${hobby} events`} in ${cityState}`,
-      api_key: apiKey,
-    });
-    const response = await fetch(`https://serpapi.com/search.json?${params}`, {
-      next: { revalidate },
-      signal: AbortSignal.timeout(6_000),
-    });
-    const payload = (await response.json().catch(() => ({}))) as { events_results?: SerpEvent[]; error?: string };
-    const first = payload.events_results?.[0];
+    const readPage = async (page: number) => {
+      const params = new URLSearchParams({
+        engine: "google_events",
+        q: `${/events?$/i.test(hobby) ? hobby : `${hobby} events`} in ${cityState}`,
+        start: String(page * 10),
+        api_key: apiKey,
+      });
+      const response = await fetch(`https://serpapi.com/search.json?${params}`, {
+        next: { revalidate },
+        signal: AbortSignal.timeout(15_000),
+      });
+      const payload = (await response.json().catch(() => ({}))) as { events_results?: SerpEvent[]; error?: string };
+      return { response, payload };
+    };
+    // Pages are read together. A later page that fails or is empty only means fewer events.
+    const pages = await Promise.allSettled(Array.from({ length: GOOGLE_EVENT_PAGES }, (_, page) => readPage(page)));
+    if (pages[0].status === "rejected") throw pages[0].reason;
+    const { response, payload: firstPayload } = pages[0].value;
+    const seen = new Set<string>();
+    const results = pages.flatMap((page) => (page.status === "fulfilled" && page.value.response.ok ? page.value.payload.events_results ?? [] : []))
+      .filter((event) => {
+        const key = `${event.title}|${event.date?.start_date}|${event.venue?.name}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    const payload = { ...firstPayload, events_results: results };
+    const first = results[0];
     googleEventsStatus = [
       `http ${response.status}`,
-      `${payload.events_results?.length ?? 0} results`,
-      `top-level fields: ${Object.keys(payload).join(",")}`,
+      `${results.length} results from ${pages.filter((page) => page.status === "fulfilled" && page.value.response.ok).length} of ${GOOGLE_EVENT_PAGES} pages`,
+      `top-level fields: ${Object.keys(firstPayload).join(",")}`,
       first ? `event fields: ${Object.keys(first).join(",")}` : "",
       payload.error ? `error: ${payload.error.slice(0, 160)}` : "",
     ].filter(Boolean).join("; ");
@@ -197,6 +218,66 @@ async function fetchGoogleEvents(hobby: string, cityState: string): Promise<Disc
   }
 }
 
+type EventbriteEvent = {
+  title?: string;
+  link?: string;
+  start_date?: string;
+  start_time?: string;
+  address?: string[];
+  venue?: { name?: string };
+  online?: boolean;
+  cancelled?: boolean;
+};
+
+let eventbriteStatus = "not requested";
+
+/** Eventbrite's own search results for one hobby in one city, read through SerpApi (one search). Off unless SERPAPI_KEY is set. */
+async function fetchEventbrite(hobby: string, cityState: string): Promise<DiscoveryEvent[]> {
+  const apiKey = process.env.SERPAPI_KEY?.trim();
+  if (!apiKey || !hobby || !cityState) return [];
+  try {
+    const [city, state = ""] = cityState.split(",").map((part) => part.trim());
+    const location = [city, US_STATES[state.toUpperCase()] ?? state, "United States"].filter(Boolean).join(", ");
+    const params = new URLSearchParams({ engine: "eventbrite", q: hobby, location, api_key: apiKey });
+    const response = await fetch(`https://serpapi.com/search.json?${params}`, {
+      next: { revalidate },
+      signal: AbortSignal.timeout(15_000),
+    });
+    const payload = (await response.json().catch(() => ({}))) as { events_results?: EventbriteEvent[]; error?: string };
+    const results = payload.events_results ?? [];
+    eventbriteStatus = [`http ${response.status}`, `${results.length} results`, payload.error ? `error: ${payload.error.slice(0, 160)}` : ""].filter(Boolean).join("; ");
+    if (!response.ok) return [];
+    const resolved = resolvePlace(cityState, false);
+    return results
+      .filter((event) => event.title && event.link && !event.cancelled && !event.online)
+      .sort((a, b) => `${a.start_date} ${a.start_time}`.localeCompare(`${b.start_date} ${b.start_time}`))
+      .map((event) => {
+        const when = event.start_date ? new Date(`${event.start_date}T${event.start_time || "00:00"}:00`) : null;
+        const dateLabel = when && !Number.isNaN(when.getTime())
+          ? when.toLocaleString("en-US", event.start_time ? { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } : { weekday: "short", month: "short", day: "numeric" })
+          : "Date on the event page";
+        const where = [...new Set([event.venue?.name, ...(event.address ?? [])].filter(Boolean))].join(" · ");
+        return {
+          id: `eventbrite:${event.link}`,
+          title: event.title as string,
+          kind: "Hobby",
+          source: "Eventbrite",
+          location: where || cityState,
+          online: false,
+          place: resolved.label || cityState,
+          state: resolved.state,
+          isUs: true,
+          dateLabel,
+          url: event.link as string,
+          themes: [hobby],
+        } satisfies DiscoveryEvent;
+      });
+  } catch (error) {
+    eventbriteStatus = `failed: ${error instanceof Error ? error.name : "unknown"}`;
+    return [];
+  }
+}
+
 export async function GET(request: NextRequest) {
   const city = request.nextUrl.searchParams.get("city")?.trim() ?? "";
   const hobby = request.nextUrl.searchParams.get("hobby")?.trim() || "workshop";
@@ -204,14 +285,15 @@ export async function GET(request: NextRequest) {
     [1, 2, 3, 4, 5].map((page) => fetchDevpostPage(status, page)),
   );
   const hobbyCity = request.nextUrl.searchParams.get("hobbyCity")?.trim() ?? "";
-  const [devpostPages, conferences, tech, hobbies, googleHobbies] = await Promise.all([
+  const [devpostPages, conferences, tech, hobbies, googleHobbies, eventbriteHobbies] = await Promise.all([
     Promise.all(devpostRequests),
     fetchConferences(revalidate),
     fetchTicketmaster(city, "technology conference", "Tech event"),
     fetchTicketmaster(city, hobby, "Hobby"),
     fetchGoogleEvents(hobby, hobbyCity),
+    fetchEventbrite(hobby, hobbyCity),
   ]);
-  const events = [...devpostPages.flat(), ...conferences, ...tech, ...googleHobbies, ...hobbies];
+  const events = [...devpostPages.flat(), ...conferences, ...tech, ...eventbriteHobbies, ...googleHobbies, ...hobbies];
   const unique = Array.from(new Map(events.map((event) => [event.url, event])).values());
   return NextResponse.json({
     events: unique,
@@ -222,6 +304,8 @@ export async function GET(request: NextRequest) {
       ticketmaster: Boolean(process.env.TICKETMASTER_API_KEY?.trim()),
       googleEvents: Boolean(process.env.SERPAPI_KEY?.trim()),
       googleEventsStatus,
+      eventbrite: Boolean(process.env.SERPAPI_KEY?.trim()),
+      eventbriteStatus,
       googleSearch: false,
       instagram: false,
     },
