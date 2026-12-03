@@ -11,8 +11,14 @@ const OWNER_KEY = "focusboth-owner";
 
 /** Saved data that is still the untouched built-in sample (accounts created before samples were labelled). */
 function untouchedSample(data: CompassData) {
-  return JSON.stringify({ ...data.profile, studentName: "" }) === JSON.stringify({ ...demoData.profile, studentName: "" });
+  // Compared field by field: the database returns the fields in a different order than they were saved.
+  const saved = data.profile as Record<string, unknown>;
+  const sample = demoData.profile as Record<string, unknown>;
+  return Object.keys(sample).every((key) => key === "studentName" || saved[key] === sample[key]);
 }
+
+/** The placeholder name the sample carried before it was replaced. An account that still shows it, and is not that person's, gets its own name. */
+const OLD_SAMPLE_NAME = "Jessica";
 
 /**
  * Keeps the signed-in student's visa dates and tracked applications in their account.
@@ -54,9 +60,13 @@ export function AccountSync() {
         if (!response.ok || cancelled) return;
         const payload = (await response.json()) as { data: CompassData | null };
         if (cancelled) return;
+        const ownName = new RegExp(OLD_SAMPLE_NAME, "i").test(`${user?.fullName ?? ""} ${user?.primaryEmailAddress?.emailAddress ?? ""}`);
         if (payload.data && untouchedSample(payload.data)) {
           // Saved before samples were labelled: show it as the sample it is, under this student's own name.
           replaceAll({ ...payload.data, sample: true, profile: { ...payload.data.profile, studentName: firstName || "Student" } });
+        } else if (payload.data && payload.data.profile.studentName === OLD_SAMPLE_NAME && !ownName) {
+          // Their own dates, but still under the old placeholder name: put their own name on it.
+          replaceAll({ ...payload.data, profile: { ...payload.data.profile, studentName: firstName || "Student" } });
         } else if (payload.data) {
           lastSaved.current = JSON.stringify(payload.data);
           replaceAll(payload.data);
