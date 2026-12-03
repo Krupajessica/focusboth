@@ -1,3 +1,4 @@
+import type { LifeData } from "./life";
 import type { SponsorSignal } from "./sponsorship";
 
 export type VisaProfile = {
@@ -90,6 +91,8 @@ export type CompassData = {
   paths: PathScenario[];
   /** The student's own ticks on each path's self-check, by path id. Their answers, not a determination. */
   pathChecks?: Record<string, boolean[]>;
+  /** The life half: weekly goals, logged hours, daily check-ins and interests. Saved with the rest of the plan. */
+  life?: LifeData;
 };
 
 export type PathEvaluation = {
