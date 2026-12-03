@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useLife } from "@/components/compass-store";
 import type { DiscoveryEvent, EventKind } from "@/lib/event-types";
 
 const SAVED_KEY = "focusboth-saved-events-v1";
@@ -45,6 +47,7 @@ function hobbyLinks(hobby: string, cityState: string) {
 }
 
 export default function DiscoverPage() {
+  const { life } = useLife();
   const [events, setEvents] = useState<DiscoveryEvent[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [kind, setKind] = useState<EventKind | "All">("All");
@@ -200,6 +203,16 @@ export default function DiscoverPage() {
           <h1>Find the room where your next step happens.</h1>
         </div>
         <span className="notice" style={{ fontSize: 15, whiteSpace: "nowrap" }}>{filtered.length} of {events.length} events</span>
+      </div>
+
+      <div className="interest-row">
+        <span>Your interests</span>
+        {(life?.interests ?? []).map((item) => (
+          <button type="button" key={item} className={`chip tappable${hobby === item && kind === "Hobby" ? " solid" : ""}`}
+            onClick={() => chooseHobby(item, specificPlace(place) ? place : life?.city.trim() || place)}>{item}</button>
+        ))}
+        {life && life.interests.length === 0 && <Link href="/growth" className="notice">Add what you enjoy in Wellbeing and it will appear here.</Link>}
+        {life?.city.trim() && life.interests.length > 0 && !specificPlace(place) && <span className="notice">Searching near {life.city.trim()}</span>}
       </div>
 
       <form className="filter-row discover-filters" onSubmit={searchNearby}>
