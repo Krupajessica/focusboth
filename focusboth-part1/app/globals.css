@@ -599,6 +599,7 @@ input.filter::placeholder { color: var(--muted); }
 .pattern div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; }
 .pattern i { width: 22px; height: 22px; border-radius: 50%; border: 2px dashed rgba(255,255,255,.25); }
 .pattern i.m1 { border: 0; background: var(--ok); } .pattern i.m2 { border: 0; background: #9bb8ff; } .pattern i.m3 { border: 0; background: var(--amber); } .pattern i.m4 { border: 0; background: #ff8f8f; }
+.pattern b { font-size: 22px; line-height: 22px; font-weight: 400; }
 .pattern small { color: var(--muted); font-size: 12px; min-height: 16px; }
 .chip.tappable { border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; }
 .chip.tappable:hover { background: rgba(255,255,255,.3); }
