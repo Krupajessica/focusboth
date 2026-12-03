@@ -43,6 +43,9 @@ function hobbyLinks(hobby: string, cityState: string) {
     { site: "Meetup", note: "Clubs and recurring group meetups", url: `https://www.meetup.com/find/?${meetup}` },
     { site: "Eventbrite", note: "Classes, workshops and one-off events", url: `https://www.eventbrite.com/d/${slug(state)}--${slug(city)}/${slug(hobby)}/` },
     { site: "Google Events", note: "Listings gathered from across the web", url: `https://www.google.com/search?${google}` },
+    { site: "Facebook Events", note: "Community and local group events (needs a Facebook login)", url: `https://www.facebook.com/events/search/?${new URLSearchParams({ q: `${hobby} ${city}`.trim() })}` },
+    { site: "Ticketmaster", note: "Ticketed shows, sports and classes", url: `https://www.ticketmaster.com/search?${new URLSearchParams({ q: `${hobby} ${city}`.trim() })}` },
+    { site: "Luma", note: "Community-run events, found through a Google search of lu.ma", url: `https://www.google.com/search?${new URLSearchParams({ q: `site:lu.ma ${hobby} ${cityState}` })}` },
   ];
 }
 
