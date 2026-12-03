@@ -54,7 +54,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "profile is required" }, { status: 400 });
   }
 
-  const ctx = { profile: body.profile, jobs: Array.isArray(body.jobs) ? body.jobs : [] };
+  // Keys for the live official-web search (Gemini grounding first, SerpApi as backup). Without them the tool returns nothing.
+  const live = { geminiKey: process.env.GEMINI_API_KEY?.trim(), serpKey: process.env.SERPAPI_KEY?.trim() };
+  const ctx = { profile: body.profile, jobs: Array.isArray(body.jobs) ? body.jobs : [], live };
   // Earlier turns of this chat, so a follow-up like "what can I do in this case" has something to refer to.
   const history: PastTurn[] = (Array.isArray(body.history) ? body.history : [])
     .filter((turn): turn is PastTurn => typeof turn?.question === "string" && typeof turn?.answer === "string")
