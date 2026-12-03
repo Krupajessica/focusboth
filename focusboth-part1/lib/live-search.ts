@@ -41,8 +41,8 @@ export async function viaGemini(query: string, keys: LiveKeys): Promise<LiveResu
     signal: AbortSignal.timeout(keys.timeoutMs ?? 12_000),
   });
   let res = await call(SEARCH_MODELS[0]);
-  for (const model of SEARCH_MODELS.slice(1)) { if (res.status !== 404) break; res = await call(model); }
-  if (!res.ok) throw new Error(`Gemini search ${res.status}: ${(await res.text()).slice(0, 160)}`);
+  for (const model of SEARCH_MODELS.slice(1)) { if (res.status !== 404 && res.status !== 429) break; res = await call(model); }
+  if (!res.ok) throw new Error(`Gemini search ${res.status}: ${(await res.text()).replace(/\s+/g, " ").slice(0, 400)}`);
   const data = (await res.json()) as { candidates?: Array<{ groundingMetadata?: { groundingChunks?: GroundingChunk[]; groundingSupports?: GroundingSupport[] } }> };
   const meta = data.candidates?.[0]?.groundingMetadata;
   const chunks = meta?.groundingChunks ?? [];
@@ -90,7 +90,7 @@ export async function searchOfficialWeb(query: string, keys: LiveKeys): Promise<
       if (results.length) return { results, via: "gemini" };
       notes.push("Gemini search found no official page");
     } catch (err) {
-      notes.push(err instanceof Error ? err.message.slice(0, 80) : "Gemini search failed");
+      notes.push(err instanceof Error ? err.message.slice(0, 330) : "Gemini search failed");
     }
   }
   if (keys.serpKey) {
