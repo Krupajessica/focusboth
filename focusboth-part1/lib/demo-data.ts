@@ -1,8 +1,13 @@
 import type { CompassData } from "./types";
 
+/** The name shown on the sample profile until the signed-in student's own first name replaces it. */
+export const SAMPLE_NAME = "Student";
+
+/** Sample data. Every date, job and number here is made up for the demo; it is no real person's record. */
 export const demoData: CompassData = {
+  sample: true,
   profile: {
-    studentName: "Jessica",
+    studentName: SAMPLE_NAME,
     visaStatus: "F-1 STEM OPT",
     programEndDate: "2025-05-16",
     eadStartDate: "2025-07-01",

@@ -86,6 +86,8 @@ export type PathScenario = {
 };
 
 export type CompassData = {
+  /** True while the plan still holds the built-in sample data rather than the student's own dates. */
+  sample?: boolean;
   profile: VisaProfile;
   jobs: Job[];
   paths: PathScenario[];
