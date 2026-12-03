@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appsThisWeek, balance, checkIn, defaultLife, eadPhase, lifeAction, lifeTotals, logHours, logJobHours, personalInsight, rollWeek, stressPoints, weekPattern, weekStart, wins, type LifeData } from "../lib/life";
+import { MOODS, moodInfo, appsThisWeek, balance, checkIn, defaultLife, eadPhase, lifeAction, lifeTotals, logHours, logJobHours, personalInsight, rollWeek, stressPoints, weekPattern, weekStart, wins, type LifeData } from "../lib/life";
 import type { Job, VisaProfile } from "../lib/types";
 
 const DAY = "2026-12-02"; // a Wednesday
@@ -97,6 +97,13 @@ describe("life actions, check-ins and wins", () => {
     const l = checkIn(checkIn(life(), DAY, 3), DAY, 1);
     expect(l.checkins).toEqual([{ date: DAY, mood: 1 }]);
     expect(weekPattern(l, [job(DAY)], DAY).at(-1)).toMatchObject({ date: DAY, mood: 1, apps: 1 });
+  });
+  it("offers eight moods and keeps the saved numbers stable", () => {
+    expect(MOODS.map((m) => m.label)).toEqual(["Excited", "Happy", "Good", "Okay", "Lazy", "Sad", "Stressed", "Overwhelmed"]);
+    expect(new Set(MOODS.map((m) => m.mood)).size).toBe(8);
+    expect(moodInfo(4).label).toBe("Overwhelmed");
+    expect(moodInfo(7)).toMatchObject({ label: "Sad" });
+    expect(checkIn(life(), DAY, 8).checkins).toEqual([{ date: DAY, mood: 8 }]);
   });
   it("lists what was done this week", () => {
     const l = checkIn(logJobHours(logHours(life(), "walk", 3.5), 4), DAY, 2);
