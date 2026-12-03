@@ -1,5 +1,6 @@
 /**
- * "Ask FocusBoth": a guarded tool-calling agent (Google Gemini) with retrieval-augmented answers.
+ * "Ask FocusBoth": a guarded tool-calling agent with retrieval-augmented answers: the saved policy
+ * library first, then a live search of official government sites when the library has no answer.
  *
  * Design rules (same as the rest of FocusBoth):
  *  - The rules engine decides; the model only explains. Visa-clock numbers come from
@@ -11,6 +12,7 @@
  */
 import { daysUntil, jobFailures, unemploymentAllowance } from "./compass-engine";
 import { searchPolicy, type Hit } from "./policy-search";
+import { searchOfficialWeb, type LiveKeys } from "./live-search";
 import { signalForName } from "./sponsorship";
 import { wageBand } from "./soc-wages";
 import { predictSoc } from "./title-model";
@@ -22,7 +24,7 @@ export const NO_SOURCE_ANSWER =
 const SYSTEM = `You are "Ask FocusBoth", an assistant for F-1 international students on OPT or STEM OPT.
 You MUST follow these rules:
 1. For any question about visa, OPT, STEM OPT, CPT, unemployment days, reporting, E-Verify, changing employers, travel and re-entry, the grace period, H-1B (cap, registration, selection, fees, length of stay), cap-gap, volunteering or unpaid work, starting or owning a business, raising funding, the International Entrepreneur Rule, the O-1 visa, or green card routes such as EB-1A and the EB-2 National Interest Waiver, call search_policy first and answer ONLY from the passages it returns. Write the search query in the official wording (for example "unemployment" for "laid off", "new employer Form I-983" for "switching jobs"). If the passages do not answer the question, search ONE more time with different words before giving up. Cite every policy sentence with the passage tag, e.g. [S2]. Never cite a tag you were not given. If two passages disagree, follow the regulation (8 CFR) over a guidance page and say that the sources differ.
-2. If search_policy returns no passages, reply exactly: NO_SOURCE.
+2. If search_policy returns no passages that answer the question, or the student asks for the latest or current information (for example current fees, this year's dates, processing times or a recent rule change), call search_official_web. It searches official U.S. government sites live and returns passages tagged like the others; cite them the same way and say "according to a live search of official sites" once. Only if both searches return nothing, reply exactly: NO_SOURCE.
 3. For the student's own dates, remaining unemployment days, or whether a tracked job passes the FocusBoth rules, call check_my_visa_clock and report its numbers exactly. Do not compute dates yourself.
 4. For an employer's H-1B sponsorship history, call lookup_employer. For what occupation or typical H-1B wage a job title maps to, call classify_job_title. Report numbers exactly as returned and name the source (U.S. DOL LCA data).
 5. Never predict whether a visa, petition, or H-1B lottery will be approved, never give legal advice, and never say a person is or is not "in status". Say that the DSO or an immigration attorney must confirm.
@@ -60,6 +62,8 @@ const TOOLS = [{
   functionDeclarations: [
     { name: "search_policy", description: "Search the official sources: 8 CFR 214.2(f) and 274a.12, the USCIS Policy Manual chapter on practical training, USCIS pages on OPT, STEM OPT, cap-gap, H-1B, entrepreneur pathways (International Entrepreneur Rule, B-1, business on OPT, O-1) and green card pathways (EB-1A, EB-2 NIW), DHS Study in the States STEM OPT pages, and the ICE SEVP travel FAQ. Returns tagged passages to cite.",
       parameters: { type: "OBJECT", properties: { query: { type: "STRING", description: "Search query using the official terms for the topic" } }, required: ["query"] } },
+    { name: "search_official_web", description: "Live web search limited to official U.S. government sites (uscis.gov, ecfr.gov, dhs.gov, ice.gov). Use it only after search_policy did not answer the question, or when the student asks for the latest or current information. Returns short tagged passages to cite.",
+      parameters: { type: "OBJECT", properties: { query: { type: "STRING", description: "Search query using the official terms for the topic" } }, required: ["query"] } },
     { name: "lookup_employer", description: "H-1B LCA filing history and FocusBoth sponsorship score for an employer name, from U.S. DOL data.",
       parameters: { type: "OBJECT", properties: { name: { type: "STRING", description: "Employer name, ideally the legal name" } }, required: ["name"] } },
     { name: "classify_job_title", description: "Map a job title to its most likely SOC occupation and the DOL entry-level (Level I) median H-1B wage.",
@@ -70,9 +74,9 @@ const TOOLS = [{
 }];
 
 export type ToolTrace = { name: string; args: Record<string, unknown>; summary: string };
-export type Citation = { tag: string; url: string; title: string };
+export type Citation = { tag: string; url: string; title: string; live?: boolean };
 export type AgentResult = { answer: string; citations: Citation[]; tools: ToolTrace[]; model: string; grounded: boolean };
-export type AgentContext = { profile: VisaProfile; jobs: Job[] };
+export type AgentContext = { profile: VisaProfile; jobs: Job[]; live?: LiveKeys };
 
 type Part = { text?: string; functionCall?: { name: string; args: Record<string, unknown> }; functionResponse?: { name: string; response: unknown } };
 type Content = { role: "user" | "model"; parts: Part[] };
@@ -132,7 +136,7 @@ export function validateCitations(text: string, hits: Map<string, Hit>): { text:
     const valid = group.split(/\s*[,;]\s*/).filter((tag) => {
       const h = hits.get(tag);
       if (!h) return false;
-      if (!used.find((c) => c.tag === tag)) used.push({ tag, url: h.url, title: h.title });
+      if (!used.find((c) => c.tag === tag)) used.push({ tag, url: h.url, title: h.title, ...(h.id.startsWith("live:") ? { live: true } : {}) });
       return true;
     });
     return valid.map((tag) => `[${tag}]`).join("");
@@ -186,10 +190,27 @@ function finish(raw: string, st: Finisher): AgentResult {
   return { answer: text || NO_SOURCE_ANSWER, citations, tools, model, grounded: citations.length > 0 };
 }
 
+/** The live official-web search: results become tagged passages, exactly like library passages, but marked live. */
+export async function runLiveSearch(args: Record<string, unknown>, ctx: AgentContext, hits: Map<string, Hit>) {
+  const query = String(args.query ?? "");
+  const found = await searchOfficialWeb(query, ctx.live ?? {});
+  const passages = found.results.map((r) => {
+    const id = `live:${r.url}`;
+    const existing = [...hits.entries()].find(([, v]) => v.id === id);
+    const tag = existing ? existing[0] : `S${hits.size + 1}`;
+    hits.set(tag, { id, url: r.url, title: `Live search: ${r.title} (${r.domain})`, text: r.text, score: 0 });
+    return { tag, source: `${r.domain} (live search result)`, text: r.text };
+  });
+  return { result: passages.length
+      ? { passages, note: "Live search results from official sites. They are short excerpts, not full pages." }
+      : { passages: [], note: "NO OFFICIAL PAGE FOUND BY LIVE SEARCH" },
+    summary: passages.length ? `${passages.length} live result(s) via ${found.via} for “${query}”` : `no live result for “${query}”${found.note ? ` (${found.note})` : ""}` };
+}
+
 /** Runs one tool call and records it (shared by both providers). */
-function callTool(name: string, args: Record<string, unknown>, ctx: AgentContext, st: Finisher) {
-  const out = runTool(name, args, ctx, st.hits);
-  if (name === "search_policy") {
+async function callTool(name: string, args: Record<string, unknown>, ctx: AgentContext, st: Finisher) {
+  const out = name === "search_official_web" ? await runLiveSearch(args, ctx, st.hits) : runTool(name, args, ctx, st.hits);
+  if (name === "search_policy" || name === "search_official_web") {
     st.policySearched = true;
     if ((out.result as { passages: unknown[] }).passages.length) st.policyFound = true;
   }
@@ -229,10 +250,11 @@ export async function askAgent(question: string, ctx: AgentContext, opts: { apiK
       return finish(raw, st);
     }
     contents.push({ role: "model", parts });
-    const responses: Part[] = calls.map((c) => {
+    const responses: Part[] = [];
+    for (const c of calls) {
       const { name, args } = c.functionCall!;
-      return { functionResponse: { name, response: callTool(name, args ?? {}, ctx, st) } };
-    });
+      responses.push({ functionResponse: { name, response: await callTool(name, args ?? {}, ctx, st) } });
+    }
     contents.push({ role: "user", parts: responses });
   }
   return { answer: NO_SOURCE_ANSWER, citations: [], tools: st.tools, model, grounded: false };
@@ -255,7 +277,7 @@ type ChatMsg = { role: "system" | "user" | "assistant" | "tool"; content: string
 
 /**
  * The same agent over any OpenAI-compatible chat API (used with Groq). Same system prompt, same
- * four tools, same citation guard; only the wire format differs from Gemini's.
+ * five tools, same citation guard; only the wire format differs from Gemini's.
  */
 export async function askAgentOpenAI(question: string, ctx: AgentContext,
   opts: { apiKey: string; model: string; baseUrl: string; label?: string; fetchImpl?: typeof fetch; timeoutMs?: number; history?: PastTurn[] }): Promise<AgentResult> {
@@ -289,7 +311,7 @@ export async function askAgentOpenAI(question: string, ctx: AgentContext,
     for (const c of calls) {
       let args: Record<string, unknown> = {};
       try { args = c.function.arguments ? JSON.parse(c.function.arguments) : {}; } catch { args = {}; }
-      const result = callTool(c.function.name, args, ctx, st);
+      const result = await callTool(c.function.name, args, ctx, st);
       messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(result) });
     }
   }
