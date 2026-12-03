@@ -603,6 +603,20 @@ input.filter::placeholder { color: var(--muted); }
 .chip.tappable { border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; }
 .chip.tappable:hover { background: rgba(255,255,255,.3); }
 .chip.tappable.solid:hover { background: #fff; }
+.buddy { margin-bottom: 20px; }
+.buddy-log { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; margin-bottom: 14px; padding-right: 4px; }
+.buddy-turn { display: flex; flex-direction: column; gap: 10px; }
+.buddy .bubble { animation-delay: 0s; max-width: min(640px, 88%); font-size: 16px; line-height: 1.5; white-space: pre-wrap; }
+.buddy .bubble.me { align-self: flex-end; }
+.buddy .bubble.bot { align-self: flex-start; }
+.buddy .bubble.care { border: 1px solid var(--amber); }
+.buddy .bubble.typing { letter-spacing: .2em; opacity: .7; }
+.buddy-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.buddy-actions .btn { padding: 9px 16px; font-size: 13px; }
+.buddy-actions .checkin { font-size: 13px; }
+.buddy-form { display: flex; gap: 10px; align-items: flex-end; }
+.buddy-form textarea { flex: 1; resize: vertical; min-height: 52px; font: inherit; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .interest-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; font-size: 14px; }
 .interest-row > span:first-child { font-weight: 600; margin-right: 4px; }
 .mood:focus-visible, .chip.tappable:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
