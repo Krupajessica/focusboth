@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { demoData } from "@/lib/demo-data";
+import { defaultLife, rollWeek, today, type LifeData, type LifeGoal } from "@/lib/life";
 import type { CompassData, Job, VisaProfile } from "@/lib/types";
 
 function normalizeJob(job: Job): Job {
@@ -13,10 +14,24 @@ function normalizeJob(job: Job): Job {
   };
 }
 
+/** Goals saved by the earlier Wellbeing page, which kept them in this browser only. Read once so nothing is lost. */
+const LEGACY_GOALS_KEY = "focusboth-growth-goals-v1";
+function legacyLife(): LifeData | undefined {
+  try {
+    const saved = window.localStorage.getItem(LEGACY_GOALS_KEY);
+    if (!saved) return undefined;
+    const goals = (JSON.parse(saved) as LifeGoal[]).filter((g) => g && typeof g.title === "string" && g.weeklyTarget > 0);
+    return goals.length ? { ...defaultLife(today()), goals: goals.map((g) => ({ ...g, completed: Math.max(0, Number(g.completed) || 0) })) } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function normalizeData(value: CompassData): CompassData {
   return {
     ...value,
     jobs: value.jobs.map(normalizeJob),
+    life: value.life ?? legacyLife(),
   };
 }
 
@@ -29,6 +44,8 @@ type StoreValue = {
   removeJob: (id: string) => void;
   /** Saves the ticks for one path's self-check. */
   setPathCheck: (pathId: string, ticks: boolean[]) => void;
+  /** Saves the life half (goals, hours, check-ins, interests). */
+  updateLife: (life: LifeData) => void;
   /** Replaces everything at once, used when a signed-in student's saved data arrives. */
   replaceAll: (data: CompassData) => void;
   resetDemo: () => void;
@@ -74,6 +91,7 @@ export function CompassStoreProvider({ children }: { children: React.ReactNode }
         setData((current) => ({ ...current, jobs: current.jobs.filter((job) => job.id !== id) })),
       setPathCheck: (pathId, ticks) =>
         setData((current) => ({ ...current, pathChecks: { ...(current.pathChecks ?? {}), [pathId]: ticks } })),
+      updateLife: (life) => setData((current) => ({ ...current, life })),
       replaceAll: (next) => setData(normalizeData(next)),
       resetDemo: () => setData(structuredClone(demoData)),
     }),
@@ -87,4 +105,19 @@ export function useCompassStore() {
   const value = useContext(StoreContext);
   if (!value) throw new Error("useCompassStore must be used inside CompassStoreProvider");
   return value;
+}
+
+const noopSubscribe = () => () => {};
+
+/**
+ * The life half for today. `day` is null until the page is running in the browser, so prerendered
+ * HTML never carries a build-time date. Hours from an earlier week are shown as zero and are reset
+ * in the saved data the next time the student changes something.
+ */
+export function useLife() {
+  const { data, hydrated, updateLife } = useCompassStore();
+  const clientDay = useSyncExternalStore(noopSubscribe, today, () => null);
+  const day = hydrated ? clientDay : null;
+  const life = useMemo(() => (day ? rollWeek(data.life ?? defaultLife(day), day) : null), [data.life, day]);
+  return { day, life, updateLife };
 }
