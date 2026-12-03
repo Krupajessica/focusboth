@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useCompassStore, useLife } from "@/components/compass-store";
+import { Buddy } from "@/components/buddy";
 import { BalanceMeter, CheckInRow, StressList } from "@/components/life-ui";
 import { MOODS, checkIn, lifeTotals, logHours, logJobHours, personalInsight, stressPoints, weekPattern, wins, type LifeCategory, type LifeData } from "@/lib/life";
 
@@ -54,6 +55,8 @@ export default function GrowthPage() {
         <div className="weekbar" role="img" aria-label={`${totals.percent}% of the weekly plan done`}><i style={{ width: `${Math.min(100, totals.percent)}%` }} /></div>
         <div className="weekfoot"><span>{totals.percent}% of the weekly plan</span><span>{open} hours still open</span></div>
       </section>
+
+      <Buddy />
 
       <div className="grid grid-2" style={{ marginBottom: 20 }}>
         <section className="card">
