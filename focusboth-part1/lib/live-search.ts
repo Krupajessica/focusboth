@@ -9,6 +9,8 @@
  * A live result is a short excerpt or summary, not the full page. The agent labels it as live.
  */
 export const OFFICIAL_DOMAINS = ["uscis.gov", "ecfr.gov", "dhs.gov", "ice.gov"];
+/** Model names are retired over time, so the search tries the rolling aliases in turn. */
+const SEARCH_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"];
 
 export type LiveResult = { title: string; url: string; text: string; domain: string };
 export type LiveSearch = { results: LiveResult[]; via: "gemini" | "serpapi" | "none"; note?: string };
@@ -28,7 +30,7 @@ type GroundingSupport = { segment?: { text?: string }; groundingChunkIndices?: n
 /** Gemini with Google Search grounding. Keeps only sentences that Google tied to an official page. */
 export async function viaGemini(query: string, keys: LiveKeys): Promise<LiveResult[]> {
   const f = keys.fetchImpl ?? fetch;
-  const res = await f("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+  const call = (model: string) => f(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": keys.geminiKey ?? "" },
     body: JSON.stringify({
@@ -38,6 +40,8 @@ export async function viaGemini(query: string, keys: LiveKeys): Promise<LiveResu
     }),
     signal: AbortSignal.timeout(keys.timeoutMs ?? 12_000),
   });
+  let res = await call(SEARCH_MODELS[0]);
+  for (const model of SEARCH_MODELS.slice(1)) { if (res.status !== 404) break; res = await call(model); }
   if (!res.ok) throw new Error(`Gemini search ${res.status}: ${(await res.text()).slice(0, 160)}`);
   const data = (await res.json()) as { candidates?: Array<{ groundingMetadata?: { groundingChunks?: GroundingChunk[]; groundingSupports?: GroundingSupport[] } }> };
   const meta = data.candidates?.[0]?.groundingMetadata;
