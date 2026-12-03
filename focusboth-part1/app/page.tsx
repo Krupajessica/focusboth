@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { useCompassStore } from "@/components/compass-store";
+import { useCompassStore, useLife } from "@/components/compass-store";
+import { BalanceMeter, CheckInRow, StressList } from "@/components/life-ui";
 import { Progress, Status } from "@/components/ui";
+import { checkIn, eadPhase, lifeAction, lifeTotals, logHours, logJobHours, personalInsight, stressPoints, wins } from "@/lib/life";
 import { coordinatorBrief, daysBetween, daysUntil, jobFailures, jobPassesConstraints, nextActions, unemploymentAllowance } from "@/lib/compass-engine";
 
 const noopSubscribe = () => () => {};
@@ -54,22 +56,73 @@ export default function Home() {
   const greeting = !clock ? "Hello" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 
   const runway = Math.max(0, daysUntil(profile.eadEndDate));
-  const shown = useCountUp(runway);
   const eadTotal = Math.max(1, daysBetween(profile.eadStartDate, profile.eadEndDate));
   const eadUsedPct = Math.max(0, Math.min(100, Math.round(((eadTotal - runway) / eadTotal) * 100)));
   const best = [...qualifyingJobs].sort((x, y) => y.resumeFit + y.sponsorScore - (x.resumeFit + x.sponsorScore))[0];
   const failing = jobs.filter((job) => !jobPassesConstraints(job, profile)).slice(0, 3);
+  const { day, life, updateLife } = useLife();
+  const totals = life ? lifeTotals(life) : null;
+  const insight = life && day ? personalInsight(profile, jobs, life, day) : null;
+  const nextLife = life && day ? lifeAction(life, day) : null;
+  const done = life && day ? wins(life, jobs, day) : [];
+  const phase = day ? eadPhase(profile, day) : null;
+  // Same day count as the Life panel, so the two halves never disagree by one.
+  const shown = useCountUp(phase?.phase === "running" ? phase.days : runway);
   const barsOn = Math.round((profile.unemploymentDaysUsed / Math.max(1, allowance.cap)) * 10);
 
   return (
     <div className="content">
-      <section className="hero">
-        <div className="eyebrow">{dateLine.replace(" ·", ",")}</div>
-        <h1><span className="shine">{shown} days.</span><br />Make each one count.</h1>
-        <p className="lead">
-          {greeting}, {profile.studentName.split(" ")[0]}. Your work permit ends {fmt(profile.eadEndDate)}. Here is where to spend the time you have.
-        </p>
-        <Link href="/jobs" className="btn primary" style={{ marginTop: 8 }}>Add application</Link>
+      <section className="both">
+        <div className="both-head">
+          <div className="eyebrow">{dateLine.replace(" ·", ",")}</div>
+          <h1>{greeting}, {profile.studentName.split(" ")[0]}.</h1>
+          <p className="lead">Your job search and the rest of your life, side by side.</p>
+        </div>
+
+        {life && <BalanceMeter life={life} onJobHours={(delta) => updateLife(logJobHours(life, delta))} />}
+
+        <div className="halves">
+          <article className="half work">
+            <h2>Work</h2>
+            <div className="half-num"><span className="shine">{shown}</span> <small>days left on your EAD</small></div>
+            <p>
+              {phase?.phase === "before"
+                ? `Your work permit starts in ${phase.days} days and ends ${fmt(profile.eadEndDate)}.`
+                : `Your work permit ends ${fmt(profile.eadEndDate)}.`}
+            </p>
+            {actions[0] && (
+              <div className="half-next">
+                <span>Next</span>
+                <div><strong>{actions[0].title}</strong><small>{actions[0].note}</small></div>
+              </div>
+            )}
+            <div className="half-foot">
+              <Link href="/jobs" className="btn primary">Add application</Link>
+              <Link href="/visa" className="btn secondary">Visa Clock</Link>
+            </div>
+          </article>
+
+          <article className="half life">
+            <h2>Life</h2>
+            <div className="half-num"><span>{totals ? totals.done : "–"}</span> <small>of {totals ? totals.target : "–"} hours for yourself this week</small></div>
+            <p>{insight ? `${insight.facts} ${insight.suggestion}` : "Loading your week."}</p>
+            {life && nextLife && (
+              <div className="half-next">
+                <span>Next</span>
+                <div><strong>{nextLife.title}</strong><small>{nextLife.note}</small></div>
+                {nextLife.goalId && <button className="btn primary" onClick={() => updateLife(logHours(life, nextLife.goalId as string, 0.5))}>+ 30 min</button>}
+              </div>
+            )}
+            {life && day && <CheckInRow life={life} day={day} onPick={(mood) => updateLife(checkIn(life, day, mood))} />}
+            <div className="half-foot">
+              <Link href="/growth" className="btn secondary">Open Wellbeing</Link>
+            </div>
+          </article>
+        </div>
+
+        {done.length > 0 && (
+          <p className="wins"><b>This week you did:</b> {done.join(", ")}.</p>
+        )}
       </section>
 
       <div className="bento grid">
@@ -154,7 +207,7 @@ export default function Home() {
         </section>
 
         <section className="card">
-          <div className="card-head"><h2>Next actions</h2><span className="status">{actions.length} items</span></div>
+          <div className="card-head"><h2>Next actions</h2><span className="status">{actions.length + (nextLife ? 1 : 0)} items</span></div>
           <div className="list">
             {actions.map((item, i) => (
               <div className="list-row" key={item.title}>
@@ -162,6 +215,12 @@ export default function Home() {
                 <div><strong>{item.title}</strong><small>{item.note}</small></div>
               </div>
             ))}
+            {nextLife && (
+              <div className="list-row">
+                <div className="list-icon life">{actions.length + 1}</div>
+                <div><strong>{nextLife.title}</strong><small>Life. {nextLife.note}</small></div>
+              </div>
+            )}
           </div>
         </section>
 
@@ -190,13 +249,11 @@ export default function Home() {
 
         <section className="card span-2">
           <div className="card-head">
-            <h2>Wellbeing is part of the plan</h2>
-            <Link href="/growth" className="btn secondary">Open Wellbeing</Link>
+            <h2>Pressure points ahead</h2>
+            <Link href="/growth" className="btn secondary">Plan around them</Link>
           </div>
-          <p className="lead" style={{ fontSize: 14 }}>
-            Managing OPT, applications, and family time is stressful. Hobbies and personal growth are included on purpose —
-            not as therapy, but as a weekly quota so job hunting does not erase rest, music, or learning.
-          </p>
+          <StressList points={day ? stressPoints(profile, day) : []} limit={4} />
+          <p className="notice" style={{ marginTop: 12 }}>Built from the dates on your Visa Clock. Plan lighter weeks around them. A planning helper, not counseling or legal advice.</p>
         </section>
       </div>
     </div>
