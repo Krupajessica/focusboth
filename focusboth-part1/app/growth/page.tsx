@@ -5,7 +5,7 @@ import { FormEvent, useState } from "react";
 import { useCompassStore, useLife } from "@/components/compass-store";
 import { Buddy } from "@/components/buddy";
 import { BalanceMeter, CheckInRow, StressList } from "@/components/life-ui";
-import { MOODS, checkIn, lifeTotals, logHours, logJobHours, personalInsight, stressPoints, weekPattern, wins, type LifeCategory, type LifeData } from "@/lib/life";
+import { checkIn, moodInfo, lifeTotals, logHours, logJobHours, personalInsight, stressPoints, weekPattern, wins, type LifeCategory, type LifeData } from "@/lib/life";
 
 const tone = (c: LifeCategory) => (c === "Hobby" ? "#8ee6c8" : c === "Learning" ? "#a98bff" : "#f2d58a");
 
@@ -56,29 +56,29 @@ export default function GrowthPage() {
         <div className="weekfoot"><span>{totals.percent}% of the weekly plan</span><span>{open} hours still open</span></div>
       </section>
 
-      <Buddy />
-
       <div className="grid grid-2" style={{ marginBottom: 20 }}>
-        <section className="card">
-          <div className="card-head"><h2>Balance</h2><span className="notice">Hours you log, nothing estimated</span></div>
-          <BalanceMeter life={life} onJobHours={(delta) => save(logJobHours(life, delta))} />
-        </section>
-
         <section className="card">
           <div className="card-head"><h2>Daily check-in</h2><span className="notice">Ten seconds</span></div>
           <CheckInRow life={life} day={day} onPick={(mood) => save(checkIn(life, day, mood))} />
           <div className="pattern" role="img" aria-label="Your check-ins and applications over the last seven days">
             {pattern.map((p) => (
               <div key={p.date}>
-                <i className={p.mood ? `m${p.mood}` : ""} title={p.mood ? MOODS[p.mood - 1].label : "No check-in"} />
+                {p.mood ? <b title={moodInfo(p.mood).label}>{moodInfo(p.mood).emoji}</b> : <i title="No check-in" />}
                 <span>{p.weekday}</span>
                 <small>{p.apps ? `${p.apps} app${p.apps === 1 ? "" : "s"}` : " "}</small>
               </div>
             ))}
           </div>
-          <p className="notice" style={{ margin: "10px 0 0" }}>Each dot is one day&apos;s check-in, with the applications you sent that day under it. Look for your own pattern.</p>
+          <p className="notice" style={{ margin: "10px 0 0" }}>Each face is one day&apos;s check-in, with the applications you sent that day under it. Look for your own pattern.</p>
+        </section>
+
+        <section className="card">
+          <div className="card-head"><h2>Balance</h2><span className="notice">Hours you log, nothing estimated</span></div>
+          <BalanceMeter life={life} onJobHours={(delta) => save(logJobHours(life, delta))} />
         </section>
       </div>
+
+      <Buddy />
 
       <section className="weeklist">
         {life.goals.map((goal) => {
@@ -104,29 +104,6 @@ export default function GrowthPage() {
       </p>
 
       <div className="grid grid-2" style={{ marginBottom: 20 }}>
-        <form className="card" onSubmit={addGoal}>
-          <div className="card-head"><h2>Add a weekly goal</h2><span className="notice">Hobbies count too</span></div>
-          <div className="form-grid">
-            <div className="field span-2">
-              <label htmlFor="goalTitle">Goal</label>
-              <input id="goalTitle" className="input" placeholder="Photography walk, call home, AWS course…" value={title} onChange={(event) => setTitle(event.target.value)} />
-            </div>
-            <div className="field">
-              <label htmlFor="goalCategory">Category</label>
-              <select id="goalCategory" className="input" value={category} onChange={(event) => setCategory(event.target.value as LifeCategory)}>
-                <option>Hobby</option>
-                <option>Learning</option>
-                <option>Wellbeing</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="goalTarget">Weekly target (hours)</label>
-              <input id="goalTarget" type="number" min="0.5" max="40" step="0.5" className="input" value={target} onChange={(event) => setTarget(Number(event.target.value))} />
-            </div>
-          </div>
-          <button className="btn primary" style={{ marginTop: 14 }} type="submit">Add goal</button>
-        </form>
-
         <section className="card">
           <div className="card-head"><h2>Your interests</h2><Link href="/discover" className="btn secondary">Find events</Link></div>
           <div className="chips" style={{ marginTop: 0 }}>
@@ -147,16 +124,39 @@ export default function GrowthPage() {
             <button className="btn primary" type="submit" style={{ justifySelf: "start" }}>Add interest</button>
           </form>
         </section>
+
+        <section className="card">
+          <div className="card-head"><h2>Pressure points ahead</h2><Link href="/visa" className="btn secondary">Visa Clock</Link></div>
+          <StressList points={stressPoints(profile, day)} limit={6} />
+          <p className="notice" style={{ marginTop: 12 }}>
+            Built from the dates on your Visa Clock, so you can plan lighter weeks around them. FocusBoth is a planning helper, not a mental-health service.
+            If you are in crisis in the U.S., call or text 988. For visa questions, ask your DSO.
+          </p>
+        </section>
       </div>
 
-      <section className="card">
-        <div className="card-head"><h2>Pressure points ahead</h2><Link href="/visa" className="btn secondary">Visa Clock</Link></div>
-        <StressList points={stressPoints(profile, day)} limit={6} />
-        <p className="notice" style={{ marginTop: 12 }}>
-          Built from the dates on your Visa Clock, so you can plan lighter weeks around them. FocusBoth is a planning helper, not a mental-health service.
-          If you are in crisis in the U.S., call or text 988. For visa questions, ask your DSO.
-        </p>
-      </section>
+      <form className="card" onSubmit={addGoal}>
+        <div className="card-head"><h2>Add a weekly goal</h2><span className="notice">Hobbies count too</span></div>
+        <div className="form-grid">
+          <div className="field span-2">
+            <label htmlFor="goalTitle">Goal</label>
+            <input id="goalTitle" className="input" placeholder="Photography walk, call home, AWS course…" value={title} onChange={(event) => setTitle(event.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="goalCategory">Category</label>
+            <select id="goalCategory" className="input" value={category} onChange={(event) => setCategory(event.target.value as LifeCategory)}>
+              <option>Hobby</option>
+              <option>Learning</option>
+              <option>Wellbeing</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="goalTarget">Weekly target (hours)</label>
+            <input id="goalTarget" type="number" min="0.5" max="40" step="0.5" className="input" value={target} onChange={(event) => setTarget(Number(event.target.value))} />
+          </div>
+        </div>
+        <button className="btn primary" style={{ marginTop: 14 }} type="submit">Add goal</button>
+      </form>
     </div>
   );
 }
