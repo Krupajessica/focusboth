@@ -41,7 +41,7 @@ export function CheckInRow({ life, day, onPick }: { life: LifeData; day: string;
       <span id="checkin-label">How are you today?</span>
       <div className="moods" role="group" aria-labelledby="checkin-label">
         {MOODS.map((m) => (
-          <button key={m.mood} className={`mood m${m.mood}`} aria-pressed={current === m.mood} onClick={() => onPick(m.mood)}>{m.label}</button>
+          <button key={m.mood} className={`mood m${m.mood}`} aria-pressed={current === m.mood} onClick={() => onPick(m.mood)}><span aria-hidden="true">{m.emoji}</span> {m.label}</button>
         ))}
       </div>
     </div>
