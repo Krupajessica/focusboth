@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { demoData } from "@/lib/demo-data";
+import { SAMPLE_NAME, demoData } from "@/lib/demo-data";
 import { defaultLife, rollWeek, today, type LifeData, type LifeGoal } from "@/lib/life";
 import type { CompassData, Job, VisaProfile } from "@/lib/types";
 
@@ -48,7 +48,8 @@ type StoreValue = {
   updateLife: (life: LifeData) => void;
   /** Replaces everything at once, used when a signed-in student's saved data arrives. */
   replaceAll: (data: CompassData) => void;
-  resetDemo: () => void;
+  /** Loads the built-in sample data, labelled as a sample, under the given first name. */
+  resetDemo: (name?: string) => void;
 };
 
 const STORAGE_KEY = "focusboth-data-v2"; // v2: demo uses real employers + DOL scores
@@ -80,7 +81,8 @@ export function CompassStoreProvider({ children }: { children: React.ReactNode }
     () => ({
       data,
       hydrated,
-      updateProfile: (profile) => setData((current) => ({ ...current, profile })),
+      // Saving your own dates is what turns the sample into your plan.
+      updateProfile: (profile) => setData((current) => ({ ...current, profile, sample: false })),
       addJob: (job) => setData((current) => ({ ...current, jobs: [normalizeJob(job), ...current.jobs] })),
       updateJob: (job) =>
         setData((current) => ({
@@ -93,7 +95,10 @@ export function CompassStoreProvider({ children }: { children: React.ReactNode }
         setData((current) => ({ ...current, pathChecks: { ...(current.pathChecks ?? {}), [pathId]: ticks } })),
       updateLife: (life) => setData((current) => ({ ...current, life })),
       replaceAll: (next) => setData(normalizeData(next)),
-      resetDemo: () => setData(structuredClone(demoData)),
+      resetDemo: (name) => setData((current) => {
+        const sample = structuredClone(demoData);
+        return { ...sample, profile: { ...sample.profile, studentName: (name ?? current.profile.studentName).trim() || SAMPLE_NAME } };
+      }),
     }),
     [data, hydrated],
   );

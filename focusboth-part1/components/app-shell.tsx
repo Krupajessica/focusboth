@@ -71,7 +71,15 @@ export function AppShell({ children, accounts = false }: { children: React.React
             )}
           </div>
         </header>
-        <main className="main">{children}</main>
+        <main className="main">
+          {!onAuthPage && data.sample && (
+            <div className="sample-note" role="status">
+              <strong>Sample data.</strong>
+              <span>These dates and jobs are made-up examples, not anyone&apos;s real record. Enter your own dates on <Link href="/visa">Visa Clock</Link> to make this plan yours.</span>
+            </div>
+          )}
+          {children}
+        </main>
         <footer className="shell-foot">
           <span>
             Guide and monitor — not a therapist, not a lawyer.{" "}
@@ -79,7 +87,7 @@ export function AppShell({ children, accounts = false }: { children: React.React
           </span>
           <span className="actions">
             {accounts && !onAuthPage && <DeleteMyData />}
-            {!onAuthPage && <button className="btn secondary" onClick={resetDemo}>Reset demo</button>}
+            {!onAuthPage && <button className="btn secondary" onClick={() => resetDemo()}>Load sample data</button>}
           </span>
         </footer>
       </div>
