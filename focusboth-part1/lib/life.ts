@@ -9,8 +9,8 @@ import type { Job, VisaProfile } from "./types";
 
 export type LifeCategory = "Hobby" | "Learning" | "Wellbeing";
 export type LifeGoal = { id: string; title: string; category: LifeCategory; weeklyTarget: number; completed: number };
-/** 1 = good, 2 = okay, 3 = stressed, 4 = overwhelmed. */
-export type Mood = 1 | 2 | 3 | 4;
+/** 1 good, 2 okay, 3 stressed, 4 overwhelmed, 5 happy, 6 excited, 7 sad, 8 lazy. */
+export type Mood = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 export type CheckIn = { date: string; mood: Mood };
 export type LifeData = {
   goals: LifeGoal[];
@@ -23,12 +23,21 @@ export type LifeData = {
   city: string;
 };
 
-export const MOODS: Array<{ mood: Mood; label: string }> = [
-  { mood: 1, label: "Good" },
-  { mood: 2, label: "Okay" },
-  { mood: 3, label: "Stressed" },
-  { mood: 4, label: "Overwhelmed" },
+/** In the order shown, brightest first. The numbers are what is saved, so they never change meaning. */
+export const MOODS: Array<{ mood: Mood; label: string; emoji: string }> = [
+  { mood: 6, label: "Excited", emoji: "\u{1F929}" },
+  { mood: 5, label: "Happy", emoji: "\u{1F604}" },
+  { mood: 1, label: "Good", emoji: "\u{1F60A}" },
+  { mood: 2, label: "Okay", emoji: "\u{1F642}" },
+  { mood: 8, label: "Lazy", emoji: "\u{1F634}" },
+  { mood: 7, label: "Sad", emoji: "\u{1F622}" },
+  { mood: 3, label: "Stressed", emoji: "\u{1F61F}" },
+  { mood: 4, label: "Overwhelmed", emoji: "\u{1F629}" },
 ];
+
+export function moodInfo(mood: Mood) {
+  return MOODS.find((m) => m.mood === mood) ?? MOODS[3];
+}
 
 const DAY = 86_400_000;
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

@@ -9,7 +9,7 @@
  * Safety: messages that mention self-harm never reach the model. They get one fixed reply that points
  * to 988 and campus counseling. The buddy is a supportive planner, not a therapist.
  */
-import { appsThisWeek, balance, daysFrom, eadPhase, lifeTotals, type LifeData } from "./life";
+import { appsThisWeek, balance, daysFrom, eadPhase, lifeTotals, moodInfo, type LifeData } from "./life";
 import type { Job, VisaProfile } from "./types";
 
 export type BuddyTurn = { role: "user" | "buddy"; text: string };
@@ -28,7 +28,6 @@ export function isCrisis(text: string) {
   return CRISIS.test(text);
 }
 
-const MOOD_WORD = ["", "good", "okay", "stressed", "overwhelmed"];
 
 /** The student's own numbers, as short lines the model may use. Nothing here is estimated. */
 export function buddyFacts(profile: VisaProfile, jobs: Job[], life: LifeData, day: string): string[] {
@@ -47,9 +46,9 @@ export function buddyFacts(profile: VisaProfile, jobs: Job[], life: LifeData, da
     `Hours logged this week: ${b.jobHours} on the job search, ${totals.done} for themselves (plan: ${totals.target}), of which ${totals.rest} were rest`,
     `Their own weekly goals: ${life.goals.map((g) => `${g.title} (${g.completed} of ${g.weeklyTarget} h)`).join("; ") || "none yet"}`,
     `Interests: ${life.interests.join(", ") || "none saved yet"}${life.city.trim() ? `. City: ${life.city.trim()}` : ""}`,
-    todayMood ? `Today's check-in: ${MOOD_WORD[todayMood]}` : "No check-in yet today",
+    todayMood ? `Today's check-in: ${moodInfo(todayMood).label.toLowerCase()}` : "No check-in yet today",
   ];
-  if (recent.length) facts.push(`Check-ins in the last 7 days: ${recent.map((c) => MOOD_WORD[c.mood]).join(", ")}`);
+  if (recent.length) facts.push(`Check-ins in the last 7 days: ${recent.map((c) => moodInfo(c.mood).label.toLowerCase()).join(", ")}`);
   return facts;
 }
 
