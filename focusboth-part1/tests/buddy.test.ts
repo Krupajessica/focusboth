@@ -33,7 +33,7 @@ describe("what the buddy is told", () => {
     expect(facts).toMatch(/First name: Jessica/);
     expect(facts).toMatch(/Work permit \(EAD\) starts in 40 days/);
     expect(facts).toMatch(/Applications sent this week: 1/);
-    expect(facts).toMatch(/1 at interview or offer stage \(Stripe\)/);
+    expect(facts).toMatch(/including Stripe \(interview stage\)/);
     expect(facts).toMatch(/Interests: Painting, Running\. City: San Jose, CA/);
     expect(facts).toMatch(/Today's check-in: stressed/);
   });
@@ -63,16 +63,18 @@ describe("replies", () => {
   it("strips markdown and keeps replies short", () => {
     expect(tidyReply("**Hey** Jessica,\n\nthat sounds _hard_.")).toBe("Hey Jessica, that sounds hard.");
     expect(tidyReply(`${"A kind sentence. ".repeat(80)}`).length).toBeLessThanOrEqual(700);
+    expect(tidyReply("That stings, and it is okay to be sad. One no is about one opening, it totally makes")).toBe("That stings, and it is okay to be sad.");
+    expect(tidyReply("it totally makes")).toBe("");
   });
   it("returns the model's reply with the rule-based actions", async () => {
     const out = await askBuddy("I'm stressed", [], ctx, { groqKey: "k", fetchImpl: okGroq("That sounds heavy, Jessica.") });
-    expect(out).toMatchObject({ reply: "That sounds heavy, Jessica.", crisis: false, model: "groq:llama-3.3-70b-versatile" });
+    expect(out).toMatchObject({ reply: "That sounds heavy, Jessica.", crisis: false, model: "groq:openai/gpt-oss-120b" });
     expect(out.actions).toHaveLength(3);
   });
   it("falls back to the next model when one fails", async () => {
     let n = 0;
     const fetchImpl = (async () => { n += 1; return n === 1 ? new Response("busy", { status: 429 }) : new Response(JSON.stringify({ choices: [{ message: { content: "I'm here." } }] }), { status: 200 }); }) as unknown as typeof fetch;
     const out = await askBuddy("hi", [], ctx, { groqKey: "k", fetchImpl });
-    expect(out.model).toBe("groq:openai/gpt-oss-120b");
+    expect(out.model).toBe("groq:llama-3.3-70b-versatile");
   });
 });
