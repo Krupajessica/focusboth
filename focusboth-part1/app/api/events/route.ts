@@ -7,7 +7,7 @@ export const revalidate = 1800;
 /** Google Events is read live and can take over ten seconds the first time a hobby is searched. */
 export const maxDuration = 30;
 /** Google Events returns ten events per page. Each page read is one SerpApi search. */
-const GOOGLE_EVENT_PAGES = 3;
+const GOOGLE_EVENT_PAGES = 1;
 
 type DevpostHackathon = {
   id: number;
