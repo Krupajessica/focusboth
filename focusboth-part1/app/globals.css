@@ -606,6 +606,14 @@ input.filter::placeholder { color: var(--muted); }
 .chip.tappable.solid:hover { background: #fff; }
 .sample-note { max-width: 1200px; margin: 0 auto 18px; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; padding: 12px 18px; border-radius: 16px; border: 1px solid var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); font-size: 15px; }
 .sample-note a { color: inherit; font-weight: 600; text-decoration: underline; }
+.life-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; margin-bottom: 20px; }
+.life-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.life-col .buddy, .life-col .weeklist { margin-bottom: 0; }
+.weeklist.narrow .weekrow { grid-template-columns: 1fr auto; gap: 10px 14px; }
+.weeklist.narrow .weekrow .weektag, .weeklist.narrow .weekrow .goalbar, .weeklist.narrow .weekrow .actions { grid-column: 1 / -1; justify-self: start; }
+.weeklist.narrow .weekrow .goalbar { justify-self: stretch; }
+.weeklist.narrow .weekrow .weektag { order: 0; } .weeklist.narrow .weekrow strong { order: 1; } .weeklist.narrow .weekrow .hrs { order: 2; } .weeklist.narrow .weekrow .goalbar { order: 3; } .weeklist.narrow .weekrow .actions { order: 4; justify-content: flex-start; flex-wrap: wrap; }
+@media (max-width: 900px) { .life-cols { grid-template-columns: 1fr; } }
 .buddy { margin-bottom: 20px; }
 .buddy-log { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; margin-bottom: 14px; padding-right: 4px; }
 .buddy-turn { display: flex; flex-direction: column; gap: 10px; }
