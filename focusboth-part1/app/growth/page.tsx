@@ -73,6 +73,29 @@ export default function GrowthPage() {
             </div>
             <button className="btn primary" style={{ marginTop: 14 }} type="submit">Add goal</button>
           </form>
+        </div>
+        <div className="life-col">
+          <section className="card">
+          <div className="card-head"><h2>Daily check-in</h2><span className="notice">Ten seconds</span></div>
+          <CheckInRow life={life} day={day} onPick={(mood) => save(checkIn(life, day, mood))} />
+          <div className="pattern" role="img" aria-label="Your check-ins and applications over the last seven days">
+            {pattern.map((p) => (
+              <div key={p.date}>
+                {p.mood ? <b title={moodInfo(p.mood).label}>{moodInfo(p.mood).emoji}</b> : <i title="No check-in" />}
+                <span>{p.weekday}</span>
+                <small>{p.apps ? `${p.apps} app${p.apps === 1 ? "" : "s"}` : " "}</small>
+              </div>
+            ))}
+          </div>
+          <p className="notice" style={{ margin: "10px 0 0" }}>Each face is one day&apos;s check-in, with the applications you sent that day under it. Look for your own pattern.</p>
+          </section>
+        </div>
+      </div>
+
+      <TodoCard life={life} day={day} save={save} />
+
+      <div className="life-cols">
+        <div className="life-col">
           <section className="weeklist narrow">
             {life.goals.map((goal) => {
               const goalPercent = Math.round((goal.completed / goal.weeklyTarget) * 100);
@@ -99,25 +122,9 @@ export default function GrowthPage() {
           </section>
         </div>
         <div className="life-col">
-        <section className="card">
-          <div className="card-head"><h2>Daily check-in</h2><span className="notice">Ten seconds</span></div>
-          <CheckInRow life={life} day={day} onPick={(mood) => save(checkIn(life, day, mood))} />
-          <div className="pattern" role="img" aria-label="Your check-ins and applications over the last seven days">
-            {pattern.map((p) => (
-              <div key={p.date}>
-                {p.mood ? <b title={moodInfo(p.mood).label}>{moodInfo(p.mood).emoji}</b> : <i title="No check-in" />}
-                <span>{p.weekday}</span>
-                <small>{p.apps ? `${p.apps} app${p.apps === 1 ? "" : "s"}` : " "}</small>
-              </div>
-            ))}
-          </div>
-          <p className="notice" style={{ margin: "10px 0 0" }}>Each face is one day&apos;s check-in, with the applications you sent that day under it. Look for your own pattern.</p>
-        </section>
           <Buddy />
         </div>
       </div>
-
-      <TodoCard life={life} day={day} save={save} />
 
       <p className="notice" style={{ margin: 0 }}>
         {done.length ? `This week you did: ${done.join(", ")}. ` : ""}Hours reset every Monday. Your goals and check-ins are saved with your plan, so they follow your account to any device.
