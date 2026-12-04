@@ -15,7 +15,6 @@ export default function GrowthPage() {
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<LifeCategory>("Hobby");
   const [target, setTarget] = useState(2);
-  const [interest, setInterest] = useState("");
 
   if (!life || !day) return <div className="content"><p className="notice">Loading your week.</p></div>;
 
@@ -34,14 +33,6 @@ export default function GrowthPage() {
     setTitle("");
   }
 
-  function addInterest(event: FormEvent) {
-    event.preventDefault();
-    const value = interest.trim();
-    if (!value || !life) return;
-    if (!life.interests.some((i) => i.toLowerCase() === value.toLowerCase())) save({ ...life, interests: [...life.interests, value].slice(0, 8) });
-    setInterest("");
-  }
-
   return (
     <div className="content">
       <section className="weekhero">
@@ -56,7 +47,51 @@ export default function GrowthPage() {
         <div className="weekfoot"><span>{totals.percent}% of the weekly plan</span><span>{open} hours still open</span></div>
       </section>
 
-      <div className="grid grid-2" style={{ marginBottom: 20 }}>
+      <div className="life-cols">
+        <div className="life-col">
+          <form className="card" onSubmit={addGoal}>
+            <div className="card-head"><h2>Add a weekly goal</h2><span className="notice">Hobbies count too</span></div>
+            <div className="form-grid">
+              <div className="field span-2">
+                <label htmlFor="goalTitle">Goal</label>
+                <input id="goalTitle" className="input" placeholder="Photography walk, call home, AWS course…" value={title} onChange={(event) => setTitle(event.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="goalCategory">Category</label>
+                <select id="goalCategory" className="input" value={category} onChange={(event) => setCategory(event.target.value as LifeCategory)}>
+                  <option>Hobby</option>
+                  <option>Learning</option>
+                  <option>Wellbeing</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="goalTarget">Weekly target (hours)</label>
+                <input id="goalTarget" type="number" min="0.5" max="40" step="0.5" className="input" value={target} onChange={(event) => setTarget(Number(event.target.value))} />
+              </div>
+            </div>
+            <button className="btn primary" style={{ marginTop: 14 }} type="submit">Add goal</button>
+          </form>
+          <section className="weeklist narrow">
+            {life.goals.map((goal) => {
+              const goalPercent = Math.round((goal.completed / goal.weeklyTarget) * 100);
+              return (
+                <article className="weekrow" key={goal.id}>
+                  <span className="weektag" style={{ color: tone(goal.category), background: `color-mix(in srgb, ${tone(goal.category)} 16%, transparent)` }}>{goal.category}</span>
+                  <strong>{goal.title}</strong>
+                  <div className="goalbar" aria-hidden="true"><i style={{ width: `${Math.min(100, goalPercent)}%`, background: tone(goal.category) }} /></div>
+                  <span className="hrs">{goal.completed} of {goal.weeklyTarget} h</span>
+                  <div className="actions">
+                    <button className="btn primary" onClick={() => save(logHours(life, goal.id, 0.5))}>+ 30 min</button>
+                    <button className="btn secondary" onClick={() => save(logHours(life, goal.id, -0.5))} disabled={goal.completed === 0}>Undo</button>
+                    <button className="btn danger" aria-label={`Remove ${goal.title}`} onClick={() => save({ ...life, goals: life.goals.filter((item) => item.id !== goal.id) })}>Remove</button>
+                  </div>
+                </article>
+              );
+            })}
+            {life.goals.length === 0 && <p className="notice" style={{ padding: "14px 0", margin: 0 }}>No goals yet. Add your first one above.</p>}
+          </section>
+        </div>
+        <div className="life-col">
         <section className="card">
           <div className="card-head"><h2>Daily check-in</h2><span className="notice">Ten seconds</span></div>
           <CheckInRow life={life} day={day} onPick={(mood) => save(checkIn(life, day, mood))} />
@@ -71,58 +106,14 @@ export default function GrowthPage() {
           </div>
           <p className="notice" style={{ margin: "10px 0 0" }}>Each face is one day&apos;s check-in, with the applications you sent that day under it. Look for your own pattern.</p>
         </section>
+          <Buddy />
+        </div>
+      </div>
 
+      <div className="grid grid-2" style={{ marginBottom: 14 }}>
         <section className="card">
           <div className="card-head"><h2>Balance</h2><span className="notice">Hours you log, nothing estimated</span></div>
           <BalanceMeter life={life} onJobHours={(delta) => save(logJobHours(life, delta))} />
-        </section>
-      </div>
-
-      <Buddy />
-
-      <section className="weeklist">
-        {life.goals.map((goal) => {
-          const goalPercent = Math.round((goal.completed / goal.weeklyTarget) * 100);
-          return (
-            <article className="weekrow" key={goal.id}>
-              <span className="weektag" style={{ color: tone(goal.category), background: `color-mix(in srgb, ${tone(goal.category)} 16%, transparent)` }}>{goal.category}</span>
-              <strong>{goal.title}</strong>
-              <div className="goalbar" aria-hidden="true"><i style={{ width: `${Math.min(100, goalPercent)}%`, background: tone(goal.category) }} /></div>
-              <span className="hrs">{goal.completed} of {goal.weeklyTarget} h</span>
-              <div className="actions">
-                <button className="btn primary" onClick={() => save(logHours(life, goal.id, 0.5))}>+ 30 min</button>
-                <button className="btn secondary" onClick={() => save(logHours(life, goal.id, -0.5))} disabled={goal.completed === 0}>Undo</button>
-                <button className="btn danger" aria-label={`Remove ${goal.title}`} onClick={() => save({ ...life, goals: life.goals.filter((item) => item.id !== goal.id) })}>Remove</button>
-              </div>
-            </article>
-          );
-        })}
-        {life.goals.length === 0 && <p className="notice" style={{ padding: "14px 0", margin: 0 }}>No goals yet. Add one below.</p>}
-      </section>
-      <p className="notice" style={{ marginBottom: 22 }}>
-        {done.length ? `This week you did: ${done.join(", ")}. ` : ""}Hours reset every Monday. Your goals, check-ins and interests are saved with your plan, so they follow your account to any device.
-      </p>
-
-      <div className="grid grid-2" style={{ marginBottom: 20 }}>
-        <section className="card">
-          <div className="card-head"><h2>Your interests</h2><Link href="/discover" className="btn secondary">Find events</Link></div>
-          <div className="chips" style={{ marginTop: 0 }}>
-            {life.interests.map((item) => (
-              <button key={item} className="chip tappable" aria-label={`Remove ${item}`} onClick={() => save({ ...life, interests: life.interests.filter((i) => i !== item) })}>{item} ×</button>
-            ))}
-            {life.interests.length === 0 && <span className="notice">None yet. Add what you enjoy and Discover will search for it first.</span>}
-          </div>
-          <form className="form-grid" style={{ marginTop: 14 }} onSubmit={addInterest}>
-            <div className="field">
-              <label htmlFor="interest">Add an interest</label>
-              <input id="interest" className="input" placeholder="Running, photography, cricket…" value={interest} onChange={(event) => setInterest(event.target.value)} />
-            </div>
-            <div className="field">
-              <label htmlFor="lifeCity">Your city</label>
-              <input id="lifeCity" className="input" placeholder="San Francisco, CA" value={life.city} onChange={(event) => save({ ...life, city: event.target.value.slice(0, 60) })} />
-            </div>
-            <button className="btn primary" type="submit" style={{ justifySelf: "start" }}>Add interest</button>
-          </form>
         </section>
 
         <section className="card">
@@ -134,29 +125,9 @@ export default function GrowthPage() {
           </p>
         </section>
       </div>
-
-      <form className="card" onSubmit={addGoal}>
-        <div className="card-head"><h2>Add a weekly goal</h2><span className="notice">Hobbies count too</span></div>
-        <div className="form-grid">
-          <div className="field span-2">
-            <label htmlFor="goalTitle">Goal</label>
-            <input id="goalTitle" className="input" placeholder="Photography walk, call home, AWS course…" value={title} onChange={(event) => setTitle(event.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="goalCategory">Category</label>
-            <select id="goalCategory" className="input" value={category} onChange={(event) => setCategory(event.target.value as LifeCategory)}>
-              <option>Hobby</option>
-              <option>Learning</option>
-              <option>Wellbeing</option>
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="goalTarget">Weekly target (hours)</label>
-            <input id="goalTarget" type="number" min="0.5" max="40" step="0.5" className="input" value={target} onChange={(event) => setTarget(Number(event.target.value))} />
-          </div>
-        </div>
-        <button className="btn primary" style={{ marginTop: 14 }} type="submit">Add goal</button>
-      </form>
+      <p className="notice" style={{ marginBottom: 0 }}>
+        {done.length ? `This week you did: ${done.join(", ")}. ` : ""}Hours reset every Monday. Your goals and check-ins are saved with your plan, so they follow your account to any device.
+      </p>
     </div>
   );
 }
