@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOODS, moodInfo, addTodo, carryOver, leftover, removeTodo, setTodoStatus, todoScore, todoWeek, todosFor, appsThisWeek, balance, checkIn, defaultLife, eadPhase, lifeAction, lifeTotals, logHours, logJobHours, personalInsight, rollWeek, stressPoints, weekPattern, weekStart, wins, type LifeData } from "../lib/life";
+import { MOODS, moodInfo, goalToToday, tickTodo, addTodo, carryOver, leftover, removeTodo, setTodoStatus, todoScore, todoWeek, todosFor, appsThisWeek, balance, checkIn, defaultLife, eadPhase, lifeAction, lifeTotals, logHours, logJobHours, personalInsight, rollWeek, stressPoints, weekPattern, weekStart, wins, type LifeData } from "../lib/life";
 import type { Job, VisaProfile } from "../lib/types";
 
 const DAY = "2026-12-02"; // a Wednesday
@@ -148,6 +148,21 @@ describe("daily to-do list", () => {
     expect(todosFor(carried, next).map((t) => [t.title, t.status])).toEqual([["Call parents", "todo"], ["Gym for an hour", "todo"], ["Water the plants", "todo"]]);
     expect(todosFor(carried, DAY)).toHaveLength(4);
     expect(leftover(carried, next)).toEqual([]);
+  });
+  it("ties a task to a weekly goal so ticking it logs the time once", () => {
+    const start = life();
+    const walk = start.goals.find((g) => g.id === "walk")!;
+    const l = goalToToday(start, DAY, "t1", walk);
+    expect(todosFor(l, DAY)[0]).toMatchObject({ title: "30 min: Walk without a screen", goalId: "walk", category: "Health" });
+    expect(goalToToday(l, DAY, "t2", walk)).toBe(l);
+    const done = tickTodo(l, "t1", "done");
+    expect(done.goals.find((g) => g.id === "walk")?.completed).toBe(0.5);
+    expect(tickTodo(done, "t1", "done")).toBe(done);
+    const undone = tickTodo(done, "t1", "todo");
+    expect(undone.goals.find((g) => g.id === "walk")?.completed).toBe(0);
+    expect(tickTodo(l, "t1", "partly").goals.find((g) => g.id === "walk")?.completed).toBe(0);
+    const plain = addTodo(start, DAY, "p", "Laundry", "Home", "Low");
+    expect(tickTodo(plain, "p", "done").goals).toEqual(start.goals);
   });
   it("keeps plans saved before to-dos existed working", () => {
     const old = { ...life() };
