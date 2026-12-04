@@ -58,6 +58,16 @@ describe("experience filters", () => {
     expect(withinYears(undefined, 2)).toBe(true);
     expect(withinYears(8, 0)).toBe(true);
   });
+  it("leaves out senior titles that state no years, but trusts a stated number", () => {
+    expect(withinYears(undefined, 2, "Senior")).toBe(false);
+    expect(withinYears(null, 3, "Senior")).toBe(false);
+    expect(withinYears(null, 5, "Senior")).toBe(true);
+    expect(withinYears(null, 5, "Staff and principal")).toBe(false);
+    expect(withinYears(undefined, 2, "Director and above")).toBe(false);
+    expect(withinYears(2, 2, "Senior")).toBe(true);
+    expect(withinYears(null, 2, "Mid level")).toBe(true);
+    expect(withinYears(undefined, 0, "Director and above")).toBe(true);
+  });
   it("counts a plainly titled job as entry level only when its posting asks for 2 years or fewer", () => {
     expect(levelFor("Data Analyst")).toBe("Mid level");
     expect(matchesLevel("Mid level", 1, "Entry level")).toBe(true);
