@@ -1,12 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useCompassStore, useLife } from "@/components/compass-store";
 import { Buddy } from "@/components/buddy";
 import { TodoCard } from "@/components/todo-card";
-import { BalanceMeter, CheckInRow, StressList } from "@/components/life-ui";
-import { checkIn, moodInfo, lifeTotals, logHours, logJobHours, personalInsight, stressPoints, weekPattern, wins, type LifeCategory, type LifeData } from "@/lib/life";
+import { CheckInRow, Ring } from "@/components/life-ui";
+import { checkIn, goalToToday, moodInfo, lifeTotals, logHours, personalInsight, todoScore, todosFor, weekPattern, wins, type LifeCategory, type LifeData } from "@/lib/life";
 
 const tone = (c: LifeCategory) => (c === "Hobby" ? "#8ee6c8" : c === "Learning" ? "#a98bff" : "#f2d58a");
 
@@ -21,7 +20,8 @@ export default function GrowthPage() {
 
   const { profile, jobs } = data;
   const totals = lifeTotals(life);
-  const open = Math.max(0, Math.round((totals.target - totals.done) * 10) / 10);
+  const today = todoScore(life, day);
+  const onToday = new Set(todosFor(life, day).filter((todo) => todo.status !== "done").map((todo) => todo.goalId));
   const insight = personalInsight(profile, jobs, life, day);
   const pattern = weekPattern(life, jobs, day);
   const done = wins(life, jobs, day);
@@ -38,14 +38,15 @@ export default function GrowthPage() {
     <div className="content">
       <section className="weekhero">
         <div className="weektop">
-          <div>
+          <div className="herotext">
             <h1>This week, outside the job search</h1>
-            <div className="weeknum">{totals.done} <span>of {totals.target} hours</span></div>
+            <p>{insight.facts} {insight.suggestion}</p>
           </div>
-          <p>{insight.facts} {insight.suggestion}</p>
+          <div className="liferings">
+            <Ring title="Hobbies and me-time" percent={totals.percent} value={`${totals.done}/${totals.target} h`} label="hours on your weekly goals" />
+            <Ring title="Today’s productivity" tone="day" percent={today.percent} value={`${today.done}/${today.total}`} label="of today's to-do done" />
+          </div>
         </div>
-        <div className="weekbar" role="img" aria-label={`${totals.percent}% of the weekly plan done`}><i style={{ width: `${Math.min(100, totals.percent)}%` }} /></div>
-        <div className="weekfoot"><span>{totals.percent}% of the weekly plan</span><span>{open} hours still open</span></div>
       </section>
 
       <div className="life-cols">
@@ -80,10 +81,15 @@ export default function GrowthPage() {
                   <span className="weektag" style={{ color: tone(goal.category), background: `color-mix(in srgb, ${tone(goal.category)} 16%, transparent)` }}>{goal.category}</span>
                   <strong>{goal.title}</strong>
                   <div className="goalbar" aria-hidden="true"><i style={{ width: `${Math.min(100, goalPercent)}%`, background: tone(goal.category) }} /></div>
-                  <span className="hrs">{goal.completed} of {goal.weeklyTarget} h</span>
+                  <span className="hrs">
+                {goal.completed} of{" "}
+                <input className="target" type="number" min="0.5" max="40" step="0.5" aria-label={`Weekly target in hours for ${goal.title}`} value={goal.weeklyTarget}
+                  onChange={(event) => { const hours = Number(event.target.value); if (hours >= 0.5 && hours <= 40) save({ ...life, goals: life.goals.map((item) => (item.id === goal.id ? { ...item, weeklyTarget: Math.round(hours * 2) / 2 } : item)) }); }} />{" "}h
+              </span>
                   <div className="actions">
                     <button className="btn primary" onClick={() => save(logHours(life, goal.id, 0.5))}>+ 30 min</button>
                     <button className="btn secondary" onClick={() => save(logHours(life, goal.id, -0.5))} disabled={goal.completed === 0}>Undo</button>
+                <button className="btn secondary" disabled={onToday.has(goal.id)} onClick={() => save(goalToToday(life, day, crypto.randomUUID(), goal))}>{onToday.has(goal.id) ? "On today\u2019s list" : "Add to today"}</button>
                     <button className="btn danger" aria-label={`Remove ${goal.title}`} onClick={() => save({ ...life, goals: life.goals.filter((item) => item.id !== goal.id) })}>Remove</button>
                   </div>
                 </article>
@@ -113,22 +119,7 @@ export default function GrowthPage() {
 
       <TodoCard life={life} day={day} save={save} />
 
-      <div className="grid grid-2" style={{ marginBottom: 14 }}>
-        <section className="card">
-          <div className="card-head"><h2>Balance</h2><span className="notice">Hours you log, nothing estimated</span></div>
-          <BalanceMeter life={life} onJobHours={(delta) => save(logJobHours(life, delta))} />
-        </section>
-
-        <section className="card">
-          <div className="card-head"><h2>Pressure points ahead</h2><Link href="/visa" className="btn secondary">Visa Clock</Link></div>
-          <StressList points={stressPoints(profile, day)} limit={6} />
-          <p className="notice" style={{ marginTop: 12 }}>
-            Built from the dates on your Visa Clock, so you can plan lighter weeks around them. FocusBoth is a planning helper, not a mental-health service.
-            If you are in crisis in the U.S., call or text 988. For visa questions, ask your DSO.
-          </p>
-        </section>
-      </div>
-      <p className="notice" style={{ marginBottom: 0 }}>
+      <p className="notice" style={{ margin: 0 }}>
         {done.length ? `This week you did: ${done.join(", ")}. ` : ""}Hours reset every Monday. Your goals and check-ins are saved with your plan, so they follow your account to any device.
       </p>
     </div>
