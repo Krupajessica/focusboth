@@ -230,7 +230,7 @@ export function searchOpenings(data: OpeningsSnapshot, query: OpeningQuery) {
     (!newest || new Date(opening.postedAt).getTime() < newest) &&
     (!query.company || opening.company === query.company) &&
     matchesLevel(opening.level, opening.years, query.level ?? "") &&
-    withinYears(opening.years, query.maxYears ?? 0) &&
+    withinYears(opening.years, query.maxYears ?? 0, opening.level) &&
     (!query.jobFunction || opening.jobFunction === query.jobFunction) &&
     (query.sponsor === "yes" ? opening.sponsor !== null : query.sponsor === "no" ? opening.sponsor === null : true) &&
     (!place || opening.location.toLowerCase().includes(place)) &&

@@ -55,9 +55,16 @@ export function matchesLevel(level: string | undefined, years: number | null | u
   return wanted === "Entry level" && level === "Mid level" && typeof years === "number" && years <= 2;
 }
 
-/** The experience filter. A posting that states no number is kept: many junior roles give none. */
-export function withinYears(years: number | null | undefined, max: number) {
-  return !max || typeof years !== "number" || years <= max;
+/**
+ * The experience filter. The posting's own number decides when it gives one. A posting that states no number
+ * is kept, since many junior roles give none, unless its title already says it is a senior role: Senior and
+ * above are left out up to 3 years, and Staff, Principal and Director up to 5.
+ */
+export function withinYears(years: number | null | undefined, max: number, level?: string) {
+  if (!max) return true;
+  if (typeof years === "number") return years <= max;
+  if (level === "Staff and principal" || level === "Director and above") return false;
+  return !(level === "Senior" && max <= 3);
 }
 
 /** "5+ years of experience" -> 5. Reads the first experience requirement in a posting; null when none is stated. */
