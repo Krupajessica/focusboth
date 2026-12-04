@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useCompassStore, useLife } from "@/components/compass-store";
 import { Buddy } from "@/components/buddy";
+import { TodoCard } from "@/components/todo-card";
 import { BalanceMeter, CheckInRow, StressList } from "@/components/life-ui";
 import { checkIn, moodInfo, lifeTotals, logHours, logJobHours, personalInsight, stressPoints, weekPattern, wins, type LifeCategory, type LifeData } from "@/lib/life";
 
@@ -109,6 +110,8 @@ export default function GrowthPage() {
           <Buddy />
         </div>
       </div>
+
+      <TodoCard life={life} day={day} save={save} />
 
       <div className="grid grid-2" style={{ marginBottom: 14 }}>
         <section className="card">
