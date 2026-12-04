@@ -21,7 +21,16 @@ export type LifeData = {
   checkins: CheckIn[];
   interests: string[];
   city: string;
+  /** The daily to-do list. Each task belongs to one day. Kept for four weeks. */
+  todos?: Todo[];
 };
+
+export const TODO_CATEGORIES = ["Work", "Applications", "Study", "Health", "Fitness", "Personal", "Home", "Family", "Errands", "Finance", "Hobbies"] as const;
+export const TODO_PRIORITIES = ["High", "Medium", "Low"] as const;
+export type TodoPriority = (typeof TODO_PRIORITIES)[number];
+/** "partly" is a task that was started but not finished. It counts as half in the day's score. */
+export type TodoStatus = "todo" | "partly" | "done";
+export type Todo = { id: string; date: string; title: string; category: string; priority: TodoPriority; status: TodoStatus };
 
 /** In the order shown, brightest first. The numbers are what is saved, so they never change meaning. */
 export const MOODS: Array<{ mood: Mood; label: string; emoji: string }> = [
@@ -238,4 +247,62 @@ export function wins(life: LifeData, jobs: Job[], day: string): string[] {
   if (met) out.push(`${met} weekly goal${met === 1 ? "" : "s"} met`);
   if (checks) out.push(`${checks} check-in${checks === 1 ? "" : "s"}`);
   return out;
+}
+
+const PRIORITY_ORDER: Record<TodoPriority, number> = { High: 0, Medium: 1, Low: 2 };
+
+/** One day's tasks: unfinished first, then by priority, in the order they were added. */
+export function todosFor(life: LifeData, day: string): Todo[] {
+  return (life.todos ?? [])
+    .map((todo, index) => ({ todo, index }))
+    .filter(({ todo }) => todo.date === day)
+    .sort((a, b) => Number(a.todo.status === "done") - Number(b.todo.status === "done") || PRIORITY_ORDER[a.todo.priority] - PRIORITY_ORDER[b.todo.priority] || a.index - b.index)
+    .map(({ todo }) => todo);
+}
+
+export function addTodo(life: LifeData, day: string, id: string, title: string, category: string, priority: TodoPriority): LifeData {
+  const clean = title.trim().slice(0, 120);
+  if (!clean) return life;
+  const kept = (life.todos ?? []).filter((todo) => daysFrom(todo.date, day) <= 28);
+  return { ...life, todos: [...kept, { id, date: day, title: clean, category, priority, status: "todo" }] };
+}
+
+export function setTodoStatus(life: LifeData, id: string, status: TodoStatus): LifeData {
+  return { ...life, todos: (life.todos ?? []).map((todo) => (todo.id === id ? { ...todo, status } : todo)) };
+}
+
+export function removeTodo(life: LifeData, id: string): LifeData {
+  return { ...life, todos: (life.todos ?? []).filter((todo) => todo.id !== id) };
+}
+
+/** The day's score: a finished task counts 1, a partly done task counts half. */
+export function todoScore(life: LifeData, day: string) {
+  const list = todosFor(life, day);
+  const done = list.filter((todo) => todo.status === "done").length;
+  const partly = list.filter((todo) => todo.status === "partly").length;
+  return { total: list.length, done, partly, percent: list.length ? Math.round(((done + partly / 2) / list.length) * 100) : 0 };
+}
+
+/** The last seven days, oldest first: how much of each day's list got done. `percent` is null on a day with no tasks. */
+export function todoWeek(life: LifeData, day: string) {
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(day, i - 6);
+    const score = todoScore(life, date);
+    return { date, weekday: at(date).toLocaleDateString("en-US", { weekday: "short" }), total: score.total, done: score.done, percent: score.total ? score.percent : null };
+  });
+}
+
+/** Unfinished tasks from the most recent earlier day that has any, minus ones already on today's list. */
+export function leftover(life: LifeData, day: string): Todo[] {
+  const earlier = (life.todos ?? []).filter((todo) => todo.date < day && daysFrom(todo.date, day) <= 7);
+  const last = earlier.map((todo) => todo.date).sort().at(-1);
+  if (!last) return [];
+  const today = new Set(todosFor(life, day).map((todo) => todo.title.toLowerCase()));
+  return earlier.filter((todo) => todo.date === last && todo.status !== "done" && !today.has(todo.title.toLowerCase()));
+}
+
+/** Copies those unfinished tasks onto today's list as new, untouched tasks. The originals stay on their own day. */
+export function carryOver(life: LifeData, day: string, newId: (todo: Todo) => string): LifeData {
+  const copies = leftover(life, day).map((todo) => ({ ...todo, id: newId(todo), date: day, status: "todo" as const }));
+  return copies.length ? { ...life, todos: [...(life.todos ?? []), ...copies] } : life;
 }

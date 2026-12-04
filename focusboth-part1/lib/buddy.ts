@@ -9,7 +9,7 @@
  * Safety: messages that mention self-harm never reach the model. They get one fixed reply that points
  * to 988 and campus counseling. The buddy is a supportive planner, not a therapist.
  */
-import { appsThisWeek, balance, daysFrom, eadPhase, lifeTotals, moodInfo, type LifeData } from "./life";
+import { appsThisWeek, balance, daysFrom, eadPhase, lifeTotals, moodInfo, todoScore, type LifeData } from "./life";
 import type { Job, VisaProfile } from "./types";
 
 export type BuddyTurn = { role: "user" | "buddy"; text: string };
@@ -48,6 +48,8 @@ export function buddyFacts(profile: VisaProfile, jobs: Job[], life: LifeData, da
     `Interests: ${life.interests.join(", ") || "none saved yet"}${life.city.trim() ? `. City: ${life.city.trim()}` : ""}`,
     todayMood ? `Today's check-in: ${moodInfo(todayMood).label.toLowerCase()}` : "No check-in yet today",
   ];
+  const todos = todoScore(life, day);
+  if (todos.total) facts.push(`Today's to-do list: ${todos.done} of ${todos.total} done${todos.partly ? `, ${todos.partly} partly done` : ""}`);
   if (recent.length) facts.push(`Check-ins in the last 7 days: ${recent.map((c) => moodInfo(c.mood).label.toLowerCase()).join(", ")}`);
   return facts;
 }
