@@ -1,7 +1,6 @@
 "use client";
 
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useLife } from "@/components/compass-store";
 import type { DiscoveryEvent, EventKind } from "@/lib/event-types";
 
@@ -208,15 +207,16 @@ export default function DiscoverPage() {
         <span className="notice" style={{ fontSize: 15, whiteSpace: "nowrap" }}>{filtered.length} of {events.length} events</span>
       </div>
 
-      <div className="interest-row">
-        <span>Your interests</span>
-        {(life?.interests ?? []).map((item) => (
-          <button type="button" key={item} className={`chip tappable${hobby === item && kind === "Hobby" ? " solid" : ""}`}
-            onClick={() => chooseHobby(item, specificPlace(place) ? place : life?.city.trim() || place)}>{item}</button>
-        ))}
-        {life && life.interests.length === 0 && <Link href="/growth" className="notice">Add what you enjoy in Wellbeing and it will appear here.</Link>}
-        {life?.city.trim() && life.interests.length > 0 && !specificPlace(place) && <span className="notice">Searching near {life.city.trim()}</span>}
-      </div>
+      {life && life.interests.length > 0 && (
+        <div className="interest-row">
+          <span>Your interests</span>
+          {(life?.interests ?? []).map((item) => (
+            <button type="button" key={item} className={`chip tappable${hobby === item && kind === "Hobby" ? " solid" : ""}`}
+              onClick={() => chooseHobby(item, specificPlace(place) ? place : life?.city.trim() || place)}>{item}</button>
+          ))}
+          {life?.city.trim() && life.interests.length > 0 && !specificPlace(place) && <span className="notice">Searching near {life.city.trim()}</span>}
+        </div>
+      )}
 
       <form className="filter-row discover-filters" onSubmit={searchNearby}>
         {(["All", "Hackathon", "Tech event", "Hobby"] as const).map((item) => (
