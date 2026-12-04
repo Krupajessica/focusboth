@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOODS, moodInfo, appsThisWeek, balance, checkIn, defaultLife, eadPhase, lifeAction, lifeTotals, logHours, logJobHours, personalInsight, rollWeek, stressPoints, weekPattern, weekStart, wins, type LifeData } from "../lib/life";
+import { MOODS, moodInfo, addTodo, carryOver, leftover, removeTodo, setTodoStatus, todoScore, todoWeek, todosFor, appsThisWeek, balance, checkIn, defaultLife, eadPhase, lifeAction, lifeTotals, logHours, logJobHours, personalInsight, rollWeek, stressPoints, weekPattern, weekStart, wins, type LifeData } from "../lib/life";
 import type { Job, VisaProfile } from "../lib/types";
 
 const DAY = "2026-12-02"; // a Wednesday
@@ -110,5 +110,49 @@ describe("life actions, check-ins and wins", () => {
     expect(wins(l, [job("2026-12-01")], DAY)).toEqual(["1 application sent", "4 job-search hours", "3.5 hours for yourself", "1 weekly goal met", "1 check-in"]);
     expect(lifeTotals(l)).toMatchObject({ done: 3.5, rest: 3.5 });
     expect(wins(life(), [], DAY)).toEqual([]);
+  });
+});
+
+describe("daily to-do list", () => {
+  const withTasks = () => {
+    let l = addTodo(life(), DAY, "a", "25 applications", "Applications", "High");
+    l = addTodo(l, DAY, "b", "Gym for an hour", "Fitness", "Medium");
+    l = addTodo(l, DAY, "c", "  Call parents  ", "Family", "High");
+    return addTodo(l, DAY, "d", "Water the plants", "Home", "Low");
+  };
+  it("adds tasks to one day and ignores an empty title", () => {
+    const l = withTasks();
+    expect(todosFor(l, DAY).map((t) => t.title)).toEqual(["25 applications", "Call parents", "Gym for an hour", "Water the plants"]);
+    expect(addTodo(l, DAY, "e", "   ", "Work", "Low").todos).toHaveLength(4);
+    expect(todosFor(l, "2026-12-03")).toEqual([]);
+  });
+  it("scores the day, counting a partly done task as half", () => {
+    let l = setTodoStatus(withTasks(), "a", "done");
+    l = setTodoStatus(l, "b", "partly");
+    expect(todoScore(l, DAY)).toEqual({ total: 4, done: 1, partly: 1, percent: 38 });
+    expect(todosFor(l, DAY).at(-1)?.id).toBe("a");
+    expect(todoScore(removeTodo(l, "d"), DAY)).toMatchObject({ total: 3, percent: 50 });
+    expect(todoScore(life(), DAY)).toEqual({ total: 0, done: 0, partly: 0, percent: 0 });
+  });
+  it("shows the last seven days, with no score on a day without tasks", () => {
+    const week = todoWeek(setTodoStatus(withTasks(), "a", "done"), DAY);
+    expect(week).toHaveLength(7);
+    expect(week.at(-1)).toMatchObject({ date: DAY, total: 4, done: 1, percent: 25 });
+    expect(week[0]).toMatchObject({ date: "2026-11-26", percent: null });
+  });
+  it("brings unfinished tasks over to the next day once", () => {
+    const yesterday = setTodoStatus(withTasks(), "a", "done");
+    const next = "2026-12-03";
+    expect(leftover(yesterday, next).map((t) => t.id)).toEqual(["b", "c", "d"]);
+    const carried = carryOver(yesterday, next, (t) => `${t.id}-2`);
+    expect(todosFor(carried, next).map((t) => [t.title, t.status])).toEqual([["Call parents", "todo"], ["Gym for an hour", "todo"], ["Water the plants", "todo"]]);
+    expect(todosFor(carried, DAY)).toHaveLength(4);
+    expect(leftover(carried, next)).toEqual([]);
+  });
+  it("keeps plans saved before to-dos existed working", () => {
+    const old = { ...life() };
+    delete (old as { todos?: unknown }).todos;
+    expect(todosFor(old, DAY)).toEqual([]);
+    expect(todoScore(old, DAY).total).toBe(0);
   });
 });
