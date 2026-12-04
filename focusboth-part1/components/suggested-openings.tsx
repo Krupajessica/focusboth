@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatRelativeTime } from "@/lib/job-feed";
-import { JOB_FUNCTIONS, LEVELS } from "@/lib/job-tags";
+import { JOB_FUNCTIONS, LEVELS, YEARS_CHOICES, matchesLevel, withinYears } from "@/lib/job-tags";
 import type { Opening, SalaryRange, WorkType } from "@/lib/types";
 import { Status } from "./ui";
 
@@ -99,6 +99,7 @@ export function SuggestedOpeningsTable({
   const [minSalary, setMinSalary] = useState(0);
   const [sponsorFilter, setSponsorFilter] = useState("any");
   const [level, setLevel] = useState("");
+  const [maxYears, setMaxYears] = useState(0);
   const [jobFunction, setJobFunction] = useState("");
   const [pageSize, setPageSize] = useState(25);
   const [page, setPage] = useState(0);
@@ -124,6 +125,7 @@ export function SuggestedOpeningsTable({
             minPay: String(minSalary),
             sponsor: sponsorFilter,
             level,
+            maxYears: String(maxYears),
             function: jobFunction,
             page: String(page),
             size: String(pageSize),
@@ -154,7 +156,7 @@ export function SuggestedOpeningsTable({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [company, jobFunction, level, locationQuery, minSalary, page, pageSize, posted, reloadKey, roleQuery, sponsorFilter, usOnly, workType]);
+  }, [company, jobFunction, level, locationQuery, maxYears, minSalary, page, pageSize, posted, reloadKey, roleQuery, sponsorFilter, usOnly, workType]);
 
   const visible = useMemo(() => openings.filter((opening) => !trackedKeys.has(opening.applyUrl)), [openings, trackedKeys]);
   const safePage = Math.min(page, pageCount - 1);
@@ -218,9 +220,14 @@ export function SuggestedOpeningsTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roleQuery, locationQuery]);
 
-  // The same level, kind-of-work, H-1B and posted filters apply to listings from other sites.
+  // Greenhouse postings give their years only once the row is on screen, so the experience filter is applied again here.
+  const shown = visible.filter((opening) => withinYears(yearsFor(opening), maxYears));
+  const hiddenForYears = visible.length - shown.length;
+
+  // The same level, experience, kind-of-work, H-1B and posted filters apply to listings from other sites.
   const webRows = (web?.rows ?? []).filter((o) =>
-    (!level || o.level === level) &&
+    matchesLevel(o.level, o.years, level) &&
+    withinYears(o.years, maxYears) &&
     (!jobFunction || o.jobFunction === jobFunction) &&
     (sponsorFilter === "yes" ? o.sponsor !== null : sponsorFilter === "no" ? o.sponsor === null : true) &&
     (!posted.to || (Boolean(o.postedAt) && (web?.at ?? 0) - new Date(o.postedAt).getTime() <= posted.to * 3_600_000 &&
@@ -243,7 +250,7 @@ export function SuggestedOpeningsTable({
           {opening.level && (
             <small>
               {opening.level}{opening.jobFunction ? ` · ${opening.jobFunction}` : ""}
-              {typeof yearsFor(opening) === "number" ? ` · asks for ${yearsFor(opening)}+ years` : ""}
+              {typeof yearsFor(opening) === "number" ? ` · asks for ${yearsFor(opening)}+ years` : maxYears && yearsFor(opening) === null ? " · years not stated" : ""}
             </small>
           )}
           {opening.via && <small>Found on {opening.via}</small>}
@@ -306,8 +313,12 @@ export function SuggestedOpeningsTable({
           {POSTED_WINDOWS.map((item, index) => <option key={item.label} value={index}>Posted: {item.label.toLowerCase()}</option>)}
         </select>
         <select id="levelFilter" aria-label="Experience level" className="filter" value={level} onChange={(e) => changeFilter(setLevel, e.target.value)}>
-          <option value="">Experience: any level</option>
+          <option value="">Level: any</option>
           {LEVELS.map((item) => <option key={item} value={item}>{item}</option>)}
+        </select>
+        <select id="yearsFilter" aria-label="Experience asked" className="filter" value={maxYears} onChange={(e) => changeFilter(setMaxYears, Number(e.target.value))}>
+          <option value={0}>Experience asked: any</option>
+          {YEARS_CHOICES.map((item) => <option key={item} value={item}>Up to {item} year{item === 1 ? "" : "s"}</option>)}
         </select>
         <select id="functionFilter" aria-label="Job function" className="filter" value={jobFunction} onChange={(e) => changeFilter(setJobFunction, e.target.value)}>
           <option value="">Job function: any</option>
@@ -369,10 +380,13 @@ export function SuggestedOpeningsTable({
       <div className="table-wrap table-scroll" ref={scrollRef} aria-busy={loading} style={{ opacity: loading ? 0.45 : 1, transition: "opacity .2s ease" }}>
         <table>
           {tableHead}
-          <tbody>{visible.map(renderRow)}</tbody>
+          <tbody>{shown.map(renderRow)}</tbody>
         </table>
-        {!loading && !error && visible.length === 0 && (
-          <p className="notice" style={{ padding: 16 }}>No openings match these filters. Widen the posted window or clear the pay minimum.</p>
+        {!loading && !error && hiddenForYears > 0 && (
+          <p className="notice" style={{ padding: "12px 16px 0" }}>{hiddenForYears} on this page {hiddenForYears === 1 ? "is" : "are"} hidden because the posting asks for more than {maxYears} year{maxYears === 1 ? "" : "s"}.</p>
+        )}
+        {!loading && !error && shown.length === 0 && (
+          <p className="notice" style={{ padding: 16 }}>No openings match these filters. Widen the posted window or clear the pay minimum.{level === "Entry level" ? " Levels are read from the job title, so a plain title such as \u201cData Analyst\u201d counts as mid level. Try \u201cExperience asked: up to 2 years\u201d with any level." : ""}</p>
         )}
       </div>
     </section>
