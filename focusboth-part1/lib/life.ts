@@ -30,7 +30,8 @@ export const TODO_PRIORITIES = ["High", "Medium", "Low"] as const;
 export type TodoPriority = (typeof TODO_PRIORITIES)[number];
 /** "partly" is a task that was started but not finished. It counts as half in the day's score. */
 export type TodoStatus = "todo" | "partly" | "done";
-export type Todo = { id: string; date: string; title: string; category: string; priority: TodoPriority; status: TodoStatus };
+/** `goalId` ties a task to a weekly goal: ticking it also logs 30 minutes on that goal, so nothing is entered twice. */
+export type Todo = { id: string; date: string; title: string; category: string; priority: TodoPriority; status: TodoStatus; goalId?: string };
 
 /** In the order shown, brightest first. The numbers are what is saved, so they never change meaning. */
 export const MOODS: Array<{ mood: Mood; label: string; emoji: string }> = [
@@ -260,15 +261,34 @@ export function todosFor(life: LifeData, day: string): Todo[] {
     .map(({ todo }) => todo);
 }
 
-export function addTodo(life: LifeData, day: string, id: string, title: string, category: string, priority: TodoPriority): LifeData {
+export function addTodo(life: LifeData, day: string, id: string, title: string, category: string, priority: TodoPriority, goalId?: string): LifeData {
   const clean = title.trim().slice(0, 120);
   if (!clean) return life;
   const kept = (life.todos ?? []).filter((todo) => daysFrom(todo.date, day) <= 28);
-  return { ...life, todos: [...kept, { id, date: day, title: clean, category, priority, status: "todo" }] };
+  return { ...life, todos: [...kept, { id, date: day, title: clean, category, priority, status: "todo", ...(goalId ? { goalId } : {}) }] };
 }
 
 export function setTodoStatus(life: LifeData, id: string, status: TodoStatus): LifeData {
   return { ...life, todos: (life.todos ?? []).map((todo) => (todo.id === id ? { ...todo, status } : todo)) };
+}
+
+/**
+ * Changes a task's status. For a task tied to a weekly goal, finishing it logs 30 minutes on the goal
+ * and un-finishing it takes them back, so the list and the goal always agree.
+ */
+export function tickTodo(life: LifeData, id: string, status: TodoStatus): LifeData {
+  const todo = (life.todos ?? []).find((item) => item.id === id);
+  if (!todo || todo.status === status) return life;
+  const next = setTodoStatus(life, id, status);
+  if (!todo.goalId || !life.goals.some((goal) => goal.id === todo.goalId)) return next;
+  if (status === "done") return logHours(next, todo.goalId, 0.5);
+  return todo.status === "done" ? logHours(next, todo.goalId, -0.5) : next;
+}
+
+/** Puts 30 minutes of a weekly goal on today's list, once. */
+export function goalToToday(life: LifeData, day: string, id: string, goal: LifeGoal): LifeData {
+  if (todosFor(life, day).some((todo) => todo.goalId === goal.id && todo.status !== "done")) return life;
+  return addTodo(life, day, id, `30 min: ${goal.title}`, goal.category === "Learning" ? "Study" : goal.category === "Wellbeing" ? "Health" : "Hobbies", "Medium", goal.id);
 }
 
 export function removeTodo(life: LifeData, id: string): LifeData {
