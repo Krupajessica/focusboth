@@ -221,13 +221,13 @@ export function SuggestedOpeningsTable({
   }, [roleQuery, locationQuery]);
 
   // Greenhouse postings give their years only once the row is on screen, so the experience filter is applied again here.
-  const shown = visible.filter((opening) => withinYears(yearsFor(opening), maxYears));
+  const shown = visible.filter((opening) => withinYears(yearsFor(opening), maxYears, opening.level));
   const hiddenForYears = visible.length - shown.length;
 
   // The same level, experience, kind-of-work, H-1B and posted filters apply to listings from other sites.
   const webRows = (web?.rows ?? []).filter((o) =>
     matchesLevel(o.level, o.years, level) &&
-    withinYears(o.years, maxYears) &&
+    withinYears(o.years, maxYears, o.level) &&
     (!jobFunction || o.jobFunction === jobFunction) &&
     (sponsorFilter === "yes" ? o.sponsor !== null : sponsorFilter === "no" ? o.sponsor === null : true) &&
     (!posted.to || (Boolean(o.postedAt) && (web?.at ?? 0) - new Date(o.postedAt).getTime() <= posted.to * 3_600_000 &&
