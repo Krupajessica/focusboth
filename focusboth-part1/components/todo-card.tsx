@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { TODO_CATEGORIES, TODO_PRIORITIES, addTodo, carryOver, leftover, removeTodo, setTodoStatus, todoScore, todoWeek, todosFor, type LifeData, type TodoPriority } from "@/lib/life";
+import { TODO_CATEGORIES, TODO_PRIORITIES, addTodo, carryOver, leftover, removeTodo, tickTodo, todoScore, todoWeek, todosFor, type LifeData, type TodoPriority } from "@/lib/life";
 
 const weekdayOf = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { weekday: "long" });
 
@@ -55,16 +55,17 @@ export function TodoCard({ life, day, save }: { life: LifeData; day: string; sav
             {list.map((todo) => (
               <li key={todo.id} className={`is-${todo.status}`}>
                 <input id={`todo-${todo.id}`} type="checkbox" checked={todo.status === "done"}
-                  onChange={(event) => save(setTodoStatus(life, todo.id, event.target.checked ? "done" : "todo"))} />
+                  onChange={(event) => save(tickTodo(life, todo.id, event.target.checked ? "done" : "todo"))} />
                 <label htmlFor={`todo-${todo.id}`}>{todo.title}</label>
                 <span className="todo-tags">
                   <span className="todo-tag">{todo.category}</span>
                   <span className={`todo-tag p-${todo.priority.toLowerCase()}`}>{todo.priority}</span>
+                  {todo.goalId && <span className="todo-tag goal">Weekly goal</span>}
                   {todo.status === "partly" && <span className="todo-tag half">Partly done</span>}
                 </span>
                 <span className="todo-acts">
                   {todo.status !== "done" && (
-                    <button className="todo-link" onClick={() => save(setTodoStatus(life, todo.id, todo.status === "partly" ? "todo" : "partly"))}>
+                    <button className="todo-link" onClick={() => save(tickTodo(life, todo.id, todo.status === "partly" ? "todo" : "partly"))}>
                       {todo.status === "partly" ? "Not started" : "Partly"}
                     </button>
                   )}
@@ -77,8 +78,7 @@ export function TodoCard({ life, day, save }: { life: LifeData; day: string; sav
         </div>
 
         <div className="todo-side">
-          <div className="todo-score"><b>{score.percent}%</b><span>of today&apos;s list</span></div>
-          <div className="weekbar" role="img" aria-label={`${score.percent}% of today's list done`}><i style={{ width: `${score.percent}%` }} /></div>
+          <strong className="todo-sidehead">Your last 7 days</strong>
           <div className="todo-week" role="img" aria-label="Share of each day's list done over the last seven days">
             {week.map((d) => (
               <div key={d.date} title={d.percent === null ? "No tasks" : `${d.done} of ${d.total} done`}>
@@ -87,7 +87,7 @@ export function TodoCard({ life, day, save }: { life: LifeData; day: string; sav
               </div>
             ))}
           </div>
-          <p className="notice" style={{ margin: 0 }}>Each bar is how much of that day&apos;s list you finished. A partly done task counts as half.</p>
+          <p className="notice" style={{ margin: 0 }}>Each bar is how much of that day&apos;s list you finished. A partly done task counts as half. Ticking a task marked &ldquo;Weekly goal&rdquo; also logs 30 minutes on that goal.</p>
         </div>
       </div>
     </section>

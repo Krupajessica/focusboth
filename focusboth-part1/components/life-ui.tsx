@@ -61,3 +61,22 @@ export function StressList({ points, limit = 5 }: { points: StressPoint[]; limit
     </ol>
   );
 }
+
+/** A circular meter: how full the ring is shows the share done. */
+export function Ring({ title, percent, value, label, tone = "life" }: { title: string; percent: number; value: string; label: string; tone?: "life" | "day" }) {
+  const r = 52;
+  const around = 2 * Math.PI * r;
+  const share = Math.max(0, Math.min(100, percent));
+  return (
+    <div className={`lifering ${tone}`} role="img" aria-label={`${title}: ${value} ${label}, ${share}%`}>
+      <h2>{title}</h2>
+      <div className="lifering-dial">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle className="track" cx="60" cy="60" r={r} />
+          <circle className="fill" cx="60" cy="60" r={r} strokeDasharray={`${(share / 100) * around} ${around}`} transform="rotate(-90 60 60)" />
+        </svg>
+        <div className="lifering-text"><b>{value}</b><span>{share}%</span></div>
+      </div>
+    </div>
+  );
+}
