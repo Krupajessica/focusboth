@@ -5,7 +5,7 @@
  */
 import { classifyWorkType, isUnitedStates, parseSalary } from "./job-feed";
 import { JOB_BOARDS, type JobBoard } from "./job-boards";
-import { functionFor, levelFor, yearsAsked } from "./job-tags";
+import { functionFor, levelFor, matchesLevel, withinYears, yearsAsked } from "./job-tags";
 import { signalForKey } from "./sponsorship";
 import { wageBand } from "./soc-wages";
 import { predictSoc } from "./title-model";
@@ -194,6 +194,8 @@ export type OpeningQuery = {
   /** Experience level and job function labels from lib/job-tags; empty = any. */
   level?: string;
   jobFunction?: string;
+  /** Keep jobs whose posting asks for this many years or fewer, or states none. 0 = any. */
+  maxYears?: number;
   page: number; size: number;
 };
 
@@ -227,7 +229,8 @@ export function searchOpenings(data: OpeningsSnapshot, query: OpeningQuery) {
     (!cutoff || new Date(opening.postedAt).getTime() >= cutoff) &&
     (!newest || new Date(opening.postedAt).getTime() < newest) &&
     (!query.company || opening.company === query.company) &&
-    (!query.level || opening.level === query.level) &&
+    matchesLevel(opening.level, opening.years, query.level ?? "") &&
+    withinYears(opening.years, query.maxYears ?? 0) &&
     (!query.jobFunction || opening.jobFunction === query.jobFunction) &&
     (query.sponsor === "yes" ? opening.sponsor !== null : query.sponsor === "no" ? opening.sponsor === null : true) &&
     (!place || opening.location.toLowerCase().includes(place)) &&

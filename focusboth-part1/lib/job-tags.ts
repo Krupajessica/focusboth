@@ -42,6 +42,24 @@ export function functionFor(title: string): JobFunction {
   return "Other";
 }
 
+/** Choices for the "experience asked" filter, in years. */
+export const YEARS_CHOICES = [1, 2, 3, 5] as const;
+
+/**
+ * Does a job belong under the chosen level? The level comes from the title alone, so a plainly titled job
+ * ("Data Analyst") is Mid level by default. Under "Entry level" it also counts when its posting asks for
+ * 2 years or fewer.
+ */
+export function matchesLevel(level: string | undefined, years: number | null | undefined, wanted: string) {
+  if (!wanted || level === wanted) return true;
+  return wanted === "Entry level" && level === "Mid level" && typeof years === "number" && years <= 2;
+}
+
+/** The experience filter. A posting that states no number is kept: many junior roles give none. */
+export function withinYears(years: number | null | undefined, max: number) {
+  return !max || typeof years !== "number" || years <= max;
+}
+
 /** "5+ years of experience" -> 5. Reads the first experience requirement in a posting; null when none is stated. */
 export function yearsAsked(text: string): number | null {
   const match = /(\d{1,2})\s*(?:\+|(?:-|–|to)\s*\d{1,2})?\s*\+?\s*(?:years?|yrs?)\b[^.;\n]{0,60}?\b(experience|exp)\b/i.exec(text);
