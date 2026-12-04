@@ -614,6 +614,26 @@ input.filter::placeholder { color: var(--muted); }
 .weeklist.narrow .weekrow .goalbar { justify-self: stretch; }
 .weeklist.narrow .weekrow .weektag { order: 0; } .weeklist.narrow .weekrow strong { order: 1; } .weeklist.narrow .weekrow .hrs { order: 2; } .weeklist.narrow .weekrow .goalbar { order: 3; } .weeklist.narrow .weekrow .actions { order: 4; justify-content: flex-start; flex-wrap: wrap; }
 @media (max-width: 900px) { .life-cols { grid-template-columns: 1fr; } }
+.weekhero .herotext { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 10px; align-self: center; }
+.weekhero .herotext p { text-align: left; max-width: 520px; font-size: 18px; }
+.liferings { display: flex; gap: 28px; flex-wrap: wrap; }
+.lifering { position: relative; width: 168px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.lifering svg { width: 148px; height: 148px; display: block; }
+.lifering circle { fill: none; stroke-width: 12; }
+.lifering .track { stroke: rgba(255,255,255,.2); }
+.lifering .fill { stroke: #fff; stroke-linecap: round; transition: stroke-dasharray .6s ease; }
+.lifering.day .fill { stroke: var(--ok); }
+.weekrow .hrs .target { width: 62px; padding: 5px 6px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; text-align: center; }
+.weekrow .hrs .target:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.lifering-dial { position: relative; width: 148px; height: 148px; }
+.weekhero .lifering h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 0; line-height: 1.25; white-space: nowrap; }
+.lifering-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.lifering-text b { font-size: 26px; font-weight: 800; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.lifering-text span { font-size: 14px; opacity: .85; font-variant-numeric: tabular-nums; }
+.weekhero .lifering p { margin: 0; max-width: none; font-size: 14px; line-height: 1.35; text-align: center; }
+.todo-tag.goal { background: color-mix(in srgb, var(--violet) 40%, transparent); color: #d9ccff; }
+.todo-sidehead { font-size: 15px; }
+@media (max-width: 560px) { .liferings { gap: 12px; justify-content: space-between; width: 100%; } .lifering { width: 46%; } .lifering-dial, .lifering svg { width: 124px; height: 124px; } .weekhero .lifering h2 { font-size: 13px; } .lifering-text b { font-size: 24px; } }
 .todo { margin-bottom: 20px; }
 .todo-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 28px; align-items: start; }
 .todo-main, .todo-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
