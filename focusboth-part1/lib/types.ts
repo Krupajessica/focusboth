@@ -62,6 +62,8 @@ export type Opening = {
   unmatched?: boolean;
   /** Employer-level DOL LCA record + model probability. null = no H-1B filings found. */
   sponsor: SponsorSignal | null;
+  /** A legal name in the DOL data that may be this employer. A suggestion to confirm, never treated as the record. */
+  possible?: SponsorSignal | null;
   /** M2 model: predicted SOC occupation for the title + DOL Level I median H-1B wage for it. */
   occupation: {
     soc: string;

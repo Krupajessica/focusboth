@@ -68,6 +68,26 @@ export function signalForName(name: string): SponsorSignal | null {
   return key ? signalForKey(key) : null;
 }
 
+/** Words a company often drops from its brand name but keeps in its legal name ("Aleph" files as "Aleph Labs, Inc."). */
+const LEGAL_TAILS = ["LABS", "AI", "AI LABS", "TECHNOLOGIES", "TECHNOLOGY", "SOFTWARE", "PLATFORMS", "SYSTEMS"];
+
+/**
+ * A possible legal name for an employer with no exact match. Deliberately narrow, because a wrong
+ * match is worse than none: the legal name must be the typed name plus one common tail word (or the
+ * same letters with different spacing), and it must be the only filer whose name starts that way.
+ * The result is shown to the student as a suggestion to confirm. It is never used as the employer's record.
+ */
+export function possibleMatch(name: string): SponsorSignal | null {
+  const key = normalizeEmployer(name);
+  if (key.length < 4 || payload.employers[key]) return null;
+  const squashed = key.replace(/ /g, "");
+  const sameLetters = Object.keys(payload.employers).filter((k) => k !== key && k.replace(/ /g, "") === squashed);
+  if (sameLetters.length === 1) return signalForKey(sameLetters[0]);
+  const startsSame = Object.keys(payload.employers).filter((k) => k.startsWith(`${key} `));
+  if (startsSame.length !== 1) return null;
+  return LEGAL_TAILS.some((tail) => startsSame[0] === `${key} ${tail}`) ? signalForKey(startsSame[0]) : null;
+}
+
 /**
  * Same lookup served from the cloud warehouse (Neon Postgres, table employer_signal) when
  * DATABASE_URL is set; falls back to the bundled JSON if the database is unset or unreachable.

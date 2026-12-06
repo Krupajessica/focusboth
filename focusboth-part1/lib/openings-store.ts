@@ -6,7 +6,7 @@
 import { classifyWorkType, isUnitedStates, parseSalary } from "./job-feed";
 import { JOB_BOARDS, type JobBoard } from "./job-boards";
 import { functionFor, levelFor, matchesLevel, withinYears, yearsAsked } from "./job-tags";
-import { signalForKey } from "./sponsorship";
+import { possibleMatch, signalForKey } from "./sponsorship";
 import { wageBand } from "./soc-wages";
 import { predictSoc } from "./title-model";
 import type { Opening, SalaryRange } from "./types";
@@ -117,6 +117,7 @@ async function readBoard(board: JobBoard): Promise<Opening[]> {
   try {
     const jobs = await READERS[board.ats](board.token);
     const sponsor = board.dolEmployerKey ? signalForKey(board.dolEmployerKey) : null;
+    const possible = board.dolEmployerKey ? null : possibleMatch(board.company);
     return jobs.filter((job) => job.postedAt && job.title && job.url).map((job) => {
       const [top] = predictSoc(job.title, 1);
       const band = top ? wageBand(top.soc, "I") : null;
@@ -141,7 +142,7 @@ async function readBoard(board: JobBoard): Promise<Opening[]> {
           : null,
         ...(job.pay !== undefined ? { pay: job.pay } : {}),
         ...(job.years !== undefined ? { years: job.years } : {}),
-        ...(board.dolEmployerKey ? {} : { unmatched: true }),
+        ...(board.dolEmployerKey ? {} : { unmatched: true, possible: possible }),
       } satisfies Opening;
     });
   } catch {
