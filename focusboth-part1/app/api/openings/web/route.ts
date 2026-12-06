@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { classifyWorkType, parseSalary } from "@/lib/job-feed";
 import { functionFor, levelFor } from "@/lib/job-tags";
-import { signalForName } from "@/lib/sponsorship";
+import { possibleMatch, signalForName } from "@/lib/sponsorship";
 import { wageBand } from "@/lib/soc-wages";
 import { predictSoc } from "@/lib/title-model";
 import type { Opening } from "@/lib/types";
@@ -46,6 +46,7 @@ function postedAt(text = "") {
 function enrich(base: Pick<Opening, "id" | "boardJobId" | "company" | "role" | "location" | "postedAt" | "applyUrl" | "via" | "pay">): Opening {
   const [top] = predictSoc(base.role, 1);
   const band = top ? wageBand(top.soc, "I") : null;
+  const sponsor = signalForName(base.company);
   return {
     ...base,
     board: "web",
@@ -54,7 +55,8 @@ function enrich(base: Pick<Opening, "id" | "boardJobId" | "company" | "role" | "
     workType: classifyWorkType(base.role),
     level: levelFor(base.role),
     jobFunction: functionFor(base.role),
-    sponsor: signalForName(base.company),
+    sponsor,
+    ...(sponsor ? {} : { possible: possibleMatch(base.company) }),
     occupation: top
       ? { soc: top.soc, title: top.title, probability: Math.round(top.probability * 100) / 100,
           entryWageP50: band?.p50 ?? null, entryWageN: band?.n ?? 0 }
