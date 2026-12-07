@@ -1,0 +1,69 @@
+[
+ {
+  "q": "can I volunteer on OPT",
+  "expect": [
+   "policy-manual"
+  ],
+  "must": "volunteer"
+ },
+ {
+  "q": "can I build a startup on OPT",
+  "expect": [
+   "entrepreneur",
+   "policy-manual"
+  ],
+  "must": "own business|start a business|start-up"
+ },
+ {
+  "q": "what is the O-1 visa and who qualifies",
+  "expect": [
+   "o-1-visa",
+   "entrepreneur"
+  ],
+  "must": "extraordinary ability"
+ },
+ {
+  "q": "can I open a food truck business on OPT",
+  "expect": [
+   "entrepreneur"
+  ],
+  "must": "directly relate"
+ },
+ {
+  "q": "can I build an app and raise funding from investors as a student",
+  "expect": [
+   "entrepreneur"
+  ],
+  "must": "invest"
+ },
+ {
+  "q": "how can I stay in the US without an employer sponsoring me",
+  "expect": [
+   "entrepreneur",
+   "o-1-visa"
+  ],
+  "must": "self-petition|own"
+ },
+ {
+  "q": "can I get a green card through national interest waiver",
+  "expect": [
+   "immigrant-pathways"
+  ],
+  "must": "National Interest Waiver"
+ },
+ {
+  "q": "what funding do I need for the international entrepreneur rule",
+  "expect": [
+   "entrepreneur"
+  ],
+  "must": "311,071"
+ },
+ {
+  "q": "can my own company sponsor my H-1B",
+  "expect": [
+   "entrepreneur",
+   "h-1b-specialty"
+  ],
+  "must": "ownership|own"
+ }
+]
