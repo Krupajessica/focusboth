@@ -1,0 +1,44 @@
+# Daily check: have the federal regulations behind the assistant's policy library changed
+# since the library was built? Reads the official eCFR version feed. It only reports;
+# it never rewrites the library. USCIS, DHS and ICE pages block automated readers, so
+# they are not read here; they are compared by hand when the library is rebuilt.
+name: Policy library check
+
+on:
+  schedule:
+    - cron: "23 14 * * *" # every day, 14:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  ecfr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compare eCFR amendment dates with the library date
+        id: check
+        run: |
+          set +e
+          python focusboth-part1/analytics/check_policy_changes.py ecfr | tee result.txt
+          echo "code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+      - name: Open an issue when a regulation was amended
+        if: steps.check.outputs.code == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Policy library: a regulation was amended after the library was built"
+          if [ -z "$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$title in:title" --json number --jq '.[0].number')" ]; then
+            { echo "The daily check found a newer amendment date than the library date. Rebuild the policy library and review the changed section."; echo; echo '```'; cat result.txt; echo '```'; } > body.md
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file body.md
+          fi
+      - name: Fail when the feed could not be read
+        if: steps.check.outputs.code != '0' && steps.check.outputs.code != '1'
+        run: |
+          echo "The eCFR feed could not be read today, so nothing was checked."
+          exit 1
