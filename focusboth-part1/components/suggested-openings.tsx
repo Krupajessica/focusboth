@@ -41,7 +41,9 @@ function sponsorCell(opening: Opening) {
       <div className="sponsorcell">
         <div className="progress"><span style={{ width: "0%" }} /></div>
         <strong>No record found</strong>
-        <small>No H-1B filings under this employer&apos;s name in the DOL data. That is not proof they never sponsor.</small>
+        {opening.possible
+          ? <small>Possible legal name: {opening.possible.legalName}, {opening.possible.filings.toLocaleString()} filings. Not confirmed; check the name on the offer letter.</small>
+          : <small>No H-1B filings under this employer&apos;s name in the DOL data. That is not proof they never sponsor.</small>}
       </div>
     );
   }
