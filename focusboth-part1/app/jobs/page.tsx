@@ -74,10 +74,12 @@ export default function JobsPage() {
     setLookupNote("");
     try {
       const response = await fetch(`/api/sponsorship?company=${encodeURIComponent(editing.company)}`);
-      const payload = (await response.json()) as { signal: SponsorSignal | null; source: string };
+      const payload = (await response.json()) as { signal: SponsorSignal | null; possible?: SponsorSignal | null; source: string };
       if (!payload.signal) {
         setEditing({ ...editing, sponsorScore: 0, lcaFilings: 0, sponsorSource: "dol" });
-        setLookupNote("No H-1B filings under this legal name. Try the name on the offer letter (e.g. Maplebear for Instacart).");
+        setLookupNote(payload.possible
+          ? `No H-1B filings under this exact name. A possible legal name in the DOL data is “${payload.possible.legalName}” (${payload.possible.filings.toLocaleString()} LCAs). If that is the name on your offer letter, type it as the company and look up again.`
+          : "No H-1B filings under this legal name. Try the name on the offer letter (e.g. Maplebear for Instacart).");
       } else {
         const s = payload.signal;
         setEditing({ ...editing, sponsorScore: s.score ?? 0, lcaFilings: s.filings, sponsorSource: "dol" });
