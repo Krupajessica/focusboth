@@ -33,3 +33,31 @@ describe("sponsorship lookup", () => {
     expect(signalForName("Definitely Not A Real Employer Zzzq")).toBeNull();
   });
 });
+
+describe("possibleMatch only suggests, and only when the choice is unambiguous", () => {
+  it("suggests a legal name that adds one common tail word", async () => {
+    const { possibleMatch } = await import("../lib/sponsorship");
+    expect(possibleMatch("Aleph")?.legalName).toBe("Aleph Labs, Inc.");
+  });
+  it("suggests the same letters with different spacing", async () => {
+    const { possibleMatch } = await import("../lib/sponsorship");
+    expect(possibleMatch("ElevenLabs")?.employerKey).toBe("ELEVEN LABS");
+  });
+  it("suggests nothing when several filers start with the name", async () => {
+    const { possibleMatch } = await import("../lib/sponsorship");
+    for (const name of ["Pure", "Magic", "Titan", "Artisan", "Tempo"]) expect(possibleMatch(name)).toBeNull();
+  });
+  it("suggests nothing when the only filer adds an unrelated word", async () => {
+    const { possibleMatch } = await import("../lib/sponsorship");
+    for (const name of ["Outset", "Linear", "Coast", "Promise"]) expect(possibleMatch(name)).toBeNull();
+  });
+  it("suggests nothing when there is an exact record, or the name is very short", async () => {
+    const { possibleMatch } = await import("../lib/sponsorship");
+    expect(possibleMatch("Stripe, Inc.")).toBeNull();
+    expect(possibleMatch("Sim")).toBeNull();
+  });
+  it("every board key set by hand resolves to a DOL record, except the known none", () => {
+    const missing = JOB_BOARDS.filter((b) => b.dolEmployerKey && !signalForKey(b.dolEmployerKey)).map((b) => b.company);
+    expect(missing).toEqual(["GitLab"]);
+  });
+});
